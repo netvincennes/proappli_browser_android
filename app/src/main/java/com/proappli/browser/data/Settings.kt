@@ -1,0 +1,110 @@
+package com.proappli.browser.data
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/** Moteurs de recherche : mêmes noms et URL que core/config.py (SEARCH_ENGINES). */
+val SEARCH_ENGINES: Map<String, String> = linkedMapOf(
+    "ProAppli Search" to "https://proappli.com/websearch.php?q={query}&type=web&lang=fr&format=html",
+    "DuckDuckGo" to "https://duckduckgo.com/?q={query}",
+    "Startpage" to "https://www.startpage.com/sp/search?query={query}",
+    "Brave Search" to "https://search.brave.com/search?q={query}",
+    "Qwant" to "https://www.qwant.com/?q={query}",
+)
+
+const val DEFAULT_SEARCH_NAME = "ProAppli Search"
+const val DEFAULT_SEARCH_URL = "https://proappli.com/websearch.php?q={query}&type=web&lang=fr&format=html"
+
+/**
+ * Sous-ensemble Android des réglages de core/config.py (Settings).
+ * Les noms de clés JSON sont identiques à ceux du bureau ; les clés inconnues
+ * (réglages propres au bureau) sont conservées lors de l'enregistrement.
+ */
+data class BrowserSettings(
+    val home_url: String = "pb://home",
+    val search_url: String = DEFAULT_SEARCH_URL,
+    val search_name: String = DEFAULT_SEARCH_NAME,
+    val adblock_enabled: Boolean = true,
+    val https_only: Boolean = true,
+    val private_mode: Boolean = false,
+    val clean_on_exit: Boolean = false,
+    val protection_level: String = "standard", // standard | strict | off
+    val language: String = "auto",
+    val enabled_blocklists: List<String> = listOf("ads-trackers", "phishing-local"),
+    val whitelist: List<String> = emptyList(),
+    val blacklist: List<String> = emptyList(),
+    val blocked_count: Long = 0,
+    val default_zoom: Float = 1.0f,
+    val onboarding_done: Boolean = false,
+) {
+    val strict: Boolean get() = protection_level == "strict"
+    val blockingActive: Boolean get() = adblock_enabled && protection_level != "off"
+}
+
+class SettingsStore(private val file: File) {
+
+    fun load(): BrowserSettings {
+        if (!file.exists()) return BrowserSettings()
+        return try {
+            val o = JSONObject(file.readText(Charsets.UTF_8))
+            val d = BrowserSettings()
+            BrowserSettings(
+                home_url = o.optString("home_url", d.home_url),
+                search_url = o.optString("search_url", d.search_url).ifBlank { d.search_url },
+                search_name = o.optString("search_name", d.search_name).ifBlank { d.search_name },
+                adblock_enabled = o.optBoolean("adblock_enabled", d.adblock_enabled),
+                https_only = o.optBoolean("https_only", d.https_only),
+                private_mode = o.optBoolean("private_mode", d.private_mode),
+                clean_on_exit = o.optBoolean("clean_on_exit", d.clean_on_exit),
+                protection_level = o.optString("protection_level", d.protection_level)
+                    .takeIf { it == "standard" || it == "strict" || it == "off" } ?: d.protection_level,
+                language = o.optString("language", d.language),
+                enabled_blocklists = o.optJSONArray("enabled_blocklists")?.toStringList() ?: d.enabled_blocklists,
+                whitelist = o.optJSONArray("whitelist")?.toStringList() ?: d.whitelist,
+                blacklist = o.optJSONArray("blacklist")?.toStringList() ?: d.blacklist,
+                blocked_count = o.optLong("blocked_count", d.blocked_count),
+                default_zoom = o.optDouble("default_zoom", d.default_zoom.toDouble()).toFloat()
+                    .coerceIn(0.5f, 3.0f),
+                onboarding_done = o.optBoolean("onboarding_done", d.onboarding_done),
+            )
+        } catch (_: Exception) {
+            BrowserSettings()
+        }
+    }
+
+    /** Écrit les clés gérées en conservant les autres clés du fichier d'origine. */
+    fun save(s: BrowserSettings) {
+        file.parentFile?.mkdirs()
+        val o = try {
+            if (file.exists()) JSONObject(file.readText(Charsets.UTF_8)) else JSONObject()
+        } catch (_: Exception) {
+            JSONObject()
+        }
+        o.put("home_url", s.home_url)
+        o.put("search_url", s.search_url)
+        o.put("search_name", s.search_name)
+        o.put("adblock_enabled", s.adblock_enabled)
+        o.put("https_only", s.https_only)
+        o.put("private_mode", s.private_mode)
+        o.put("clean_on_exit", s.clean_on_exit)
+        o.put("protection_level", s.protection_level)
+        o.put("language", s.language)
+        o.put("enabled_blocklists", JSONArray(s.enabled_blocklists))
+        o.put("whitelist", JSONArray(s.whitelist))
+        o.put("blacklist", JSONArray(s.blacklist))
+        o.put("blocked_count", s.blocked_count)
+        o.put("default_zoom", s.default_zoom.toDouble())
+        o.put("onboarding_done", s.onboarding_done)
+        file.writeText(o.toString(2) + "\n", Charsets.UTF_8)
+    }
+}
+
+private fun JSONArray.toStringList(): List<String> {
+    val out = ArrayList<String>(length())
+    for (i in 0 until length()) {
+        val v = optString(i, "").trim()
+        if (v.isNotEmpty()) out.add(v)
+    }
+    return out
+}

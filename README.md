@@ -1,0 +1,62 @@
+# ProAppli Private Browser — Android (com.proappli.browser)
+
+Version Android **0.1.0** (V1 simple) du navigateur libre et local-first de ProAppli.
+Application Kotlin/Compose avec **Android System WebView** (Chromium) et **Nostr (NIP-07)**.
+
+- Paquet : `com.proappli.browser` — libellé : « Private Browser »
+- Licence : GPL-3.0-or-later (voir LICENSE ; la partie serveur `proappli.com` est AGPL-3.0-or-later)
+- Signature release : clé officielle Proappli (`~/.android/proappli-release.keystore`), même certificat que Talk.
+
+## Ce que fait la V1
+
+- Onglets normaux et privés, barre d'adresse et de recherche (moteurs ProAppli Search, DuckDuckGo, Startpage, Brave, Qwant).
+- Accueil local `pb://home`, pages internes : `pb://about`, `pb://bookmarks`, `pb://history`, `pb://settings`, `pb://nostr` (alias `pb://identity`, `pb://backup`). Les autres `pb://` affichent « page non disponible sur Android ».
+- Blocage des publicités/pisteurs par interception des requêtes (liste intégrée + listes blanche/noire des réglages), bouclier 🛡 par site, comptage dans `_blocked_events`.
+- Niveaux de protection : Standard, Strict (passage forcé en HTTPS), Désactivé. Nettoyage des paramètres de suivi (`utm_*`, `fbclid`, `gclid`, `si`…).
+- Favoris, historique, réglages avec les **mêmes fichiers et formats** que la version Linux/Windows.
+- Téléchargements via Android DownloadManager, ouverture externe des liens `mailto:`/`tel:`.
+- Rôle de navigateur par défaut (Android 10+ : `RoleManager.ROLE_BROWSER`) et réception des liens http/https.
+- **Nostr V1** : création/import d'identité secp256k1, npub/nsec (NIP-19), NIP-04, signature BIP-340 (NIP-01) et fournisseur **NIP-07** (`window.nostr` : `getPublicKey`, `signEvent`, `getRelays`, `nip04.encrypt/decrypt`) avec demande d'accord par site et liste « Toujours » (`nip07_sites.json`).
+- Variables `__pb_nostr_pubkey_hex`, `__pb_nostr_can_sign`, `__pb_identity_name`, `__pb_profile` exposées uniquement sur `proappli.com/_play/*` (SDK PB Games), comme sur le bureau.
+
+## Compatibilité avec Linux / Windows
+
+| Fichier / URL | Détail |
+|---|---|
+| `profiles/default/settings.json` | Clés identiques à `core/config.py` (`home_url`, `search_url`, `search_name`, `adblock_enabled`, `https_only`, `protection_level`, `whitelist`, `blacklist`, `clean_on_exit`, `enabled_blocklists`, etc.). Les clés propres au bureau sont conservées. |
+| `profiles/default/bookmarks.json` | Tableau `[{title, url, added_at, folder}]` (`core/bookmarks.py`). |
+| `profiles/default/browser.db` | SQLite `_history(id, url, title, visited_at)` et `_blocked_events(id, host, url, reason, blocked_at)` (`core/storage.py`). |
+| `data/lists` (intégré) | `assets/lists/ads-trackers.txt`, même format hosts/domaines/`||domaine^`. |
+| `profiles/default/identities.json` | `{active_id, identities:[{id, name, role, npub, nsec, lud16, i2p_*, avatar_*, created_at, backup_done_at}]}` (`core/nostr.py`). Sur Android, `nsec` est chiffré par Android Keystore avec le préfixe `pbsec1:` (une clé chiffrée sur Android reste chiffrée, non lisible, sur le bureau, et inversement). |
+| `profiles/default/nip07_sites.json` | `{"site": "always"}` (`ui_linux/app.py`). |
+| `pb://…` et `pb://action/…` | Mêmes adresses ; les pages internes sont rendues en Compose. Un site web ne peut pas naviguer vers `pb://`. |
+
+Sur Android, `<base>` est `filesDir` (dossier privé de l'application, sauvegarde cloud désactivée).
+Le DNS est celui du système : pour un DNS chiffré, activer le DNS privé Android (Paramètres › Réseau).
+
+## Limites connues de la V1
+
+- Pas de client mail, messages privés, annonces, forums, radio/météo/vidéos/jeux intégrés, gestionnaire de mots de passe, ni page `pb://feed` (V2).
+- Pas de relais Nostr dans l'application (l'identité et NIP-07 fonctionnent sur les sites ; le fil public viendra ensuite).
+- Onglets privés : l'historique n'est pas enregistré et cookies/cache sont effacés à la fermeture du dernier onglet privé, mais le WebView partage son stockage de cookies avec les onglets normaux pendant la session (pas de profil WebView isolé).
+- Pas encore d'upload de fichier, de plein écran vidéo ni de traduction de pages.
+- Toolbar sans mode « lecteur » ni regroupement d'onglets.
+
+## Compiler
+
+Prérequis : JDK 17, Android SDK (`platforms;android-35`, `build-tools;35.0.0`), Gradle wrapper 8.9.
+
+```bash
+echo "sdk.dir=/home/<utilisateur>/mydev/android-sdk" > local.properties   # ou ~/Android/Sdk
+./gradlew testDebugUnitTest        # tests unitaires (crypto, formats, blocage)
+./gradlew assembleDebug            # app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease          # signé avec ~/.android/proappli-release.keystore si présent
+```
+
+## Structure
+
+- `app/src/main/java/com/proappli/browser/data/` : réglages, favoris, historique SQLite, blocage, nettoyage d'URL (miroir de `core/`).
+- `app/src/main/java/com/proappli/browser/nostr/` : Bech32/NIP-19, secp256k1/BIP-340/NIP-04/NIP-01, Keystore, identités, script NIP-07.
+- `app/src/main/java/com/proappli/browser/browser/` : `BrowserController` (onglets, WebView, ponts JS, navigation).
+- `app/src/main/java/com/proappli/browser/ui/` : Compose (barre d'onglets/adresse, accueil, pages internes, dialogues).
+- `app/src/test/java/com/proappli/browser/` : tests unitaires (vecteurs calculés avec `private-browser/core`).
