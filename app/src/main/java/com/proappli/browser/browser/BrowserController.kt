@@ -894,6 +894,27 @@ class BrowserController(val activity: Activity) {
         if (onboardingVisible && identities.isNotEmpty()) completeOnboarding()
     }
 
+    /** Profil Nostr actif, ou null en mode anonyme (aucune clé exposée). */
+    fun activeIdentityOrNull(): NostrIdentity? {
+        if (activeIdentityId == IdentityStore.ANON_ID) return null
+        return identities.firstOrNull { it.id == activeIdentityId } ?: identities.firstOrNull()
+    }
+
+    /**
+     * Comme _nostr_profile_changed sur le bureau : les scripts des onglets sont dynamiques ici,
+     * seules les pages de jeux ProAppli (qui reçoivent l'identité dans les variables globales
+     * au démarrage du document) doivent être rechargées.
+     */
+    private fun onProfileChanged() {
+        tabs.forEach { tab ->
+            if (tab.internal != null) return@forEach
+            val url = tab.url
+            if (url.startsWith("https://proappli.com/_play/") || url.startsWith("https://www.proappli.com/_play/")) {
+                webViews[tab.id]?.reload()
+            }
+        }
+    }
+
     /** Clôture l'assistant de premier lancement (onboarding_done dans settings.json). */
     fun completeOnboarding() {
         onboardingVisible = false
@@ -906,6 +927,7 @@ class BrowserController(val activity: Activity) {
         return try {
             val ident = identityStore.createIdentity(name)
             refreshIdentities()
+            onProfileChanged()
             toast("Identité créée (${shortNpub(ident.npub)})")
             true
         } catch (e: Exception) {
@@ -918,6 +940,7 @@ class BrowserController(val activity: Activity) {
         return try {
             val ident = identityStore.importIdentity(value, name)
             refreshIdentities()
+            onProfileChanged()
             toast("Identité importée (${shortNpub(ident.npub)})")
             true
         } catch (e: Exception) {
@@ -929,11 +952,23 @@ class BrowserController(val activity: Activity) {
     fun setActiveIdentity(id: String) {
         identityStore.setActive(id)
         refreshIdentities()
+        onProfileChanged()
+        val label = activeIdentityOrNull()?.label ?: "Anonyme"
+        toast("Profil Nostr : $label")
+    }
+
+    /** Mode anonyme : aucun profil utilisé, aucune clé exposée (active_id = "anon"). */
+    fun setAnonymousProfile() {
+        identityStore.setAnonymous()
+        refreshIdentities()
+        onProfileChanged()
+        toast("Mode anonyme : aucune clé exposée")
     }
 
     fun removeIdentity(id: String) {
         identityStore.remove(id)
         refreshIdentities()
+        onProfileChanged()
     }
 
     fun exportNsec(id: String): String? = identityStore.exportNsec(id)
@@ -1026,6 +1061,12 @@ class BrowserController(val activity: Activity) {
             val method = req.optString("method", "").trim()
             val params = req.optJSONObject("params") ?: JSONObject()
             val site = siteForTab(tabId)
+            // Mode anonyme : refus immédiat, sans même demander (comme sur Linux / Windows).
+            if (identityStore.activeIdentity() == null &&
+                method in setOf("getPublicKey", "signEvent", "nip04.encrypt", "nip04.decrypt")
+            ) {
+                throw IllegalStateException("Mode anonyme : aucun profil Nostr partagé")
+            }
             val payload: String = when (method) {
                 "getPublicKey" -> {
                     val ident = identityStore.activeIdentity()

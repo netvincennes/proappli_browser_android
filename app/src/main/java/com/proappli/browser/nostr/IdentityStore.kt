@@ -37,6 +37,11 @@ class IdentityStore(
     private val file: File,
     private val cipher: SecretCipher = SecretCipher(),
 ) {
+    companion object {
+        /** Mode anonyme (comme core/nostr.py) : aucun profil Nostr, aucune clé exposée. */
+        const val ANON_ID = "anon"
+    }
+
     data class StoreData(val activeId: String, val identities: List<NostrIdentity>)
 
     private var data: StoreData? = null
@@ -101,7 +106,11 @@ class IdentityStore(
                 if (stored.isEmpty()) stored = ""
             }
             var active = o.optString("active_id", "")
-            if (list.isNotEmpty() && list.none { it.id == active }) active = list[0].id
+            val ids = list.map { it.id }
+            when {
+                active == ANON_ID -> Unit // mode anonyme explicite (comme le bureau)
+                active !in ids -> active = ids.firstOrNull() ?: ANON_ID
+            }
             val d = StoreData(active, list)
             data = d
             if (needSave) save()
@@ -145,7 +154,18 @@ class IdentityStore(
     @Synchronized
     fun activeIdentity(): NostrIdentity? {
         val d = load()
+        if (d.activeId == ANON_ID) return null
         return d.identities.firstOrNull { it.id == d.activeId } ?: d.identities.firstOrNull()
+    }
+
+    @Synchronized
+    fun isAnonymous(): Boolean = load().activeId == ANON_ID
+
+    @Synchronized
+    fun setAnonymous() {
+        val d = load()
+        data = StoreData(ANON_ID, d.identities)
+        save()
     }
 
     @Synchronized
@@ -192,8 +212,7 @@ class IdentityStore(
         )
         privCache[id] = privHex
         val d = load()
-        val active = d.activeId.ifEmpty { id }
-        data = StoreData(active, d.identities + ident)
+        data = StoreData(id, d.identities + ident)
         save()
         return ident
     }
@@ -240,8 +259,7 @@ class IdentityStore(
         )
         if (privHex != null) privCache[id] = privHex
         val d = load()
-        val active = d.activeId.ifEmpty { id }
-        data = StoreData(active, d.identities + ident)
+        data = StoreData(id, d.identities + ident)
         save()
         return ident
     }
@@ -249,7 +267,7 @@ class IdentityStore(
     @Synchronized
     fun setActive(id: String) {
         val d = load()
-        if (d.identities.any { it.id == id }) {
+        if (id == ANON_ID || d.identities.any { it.id == id }) {
             data = StoreData(id, d.identities)
             save()
         }
@@ -259,7 +277,7 @@ class IdentityStore(
     fun remove(id: String) {
         val d = load()
         val list = d.identities.filterNot { it.id == id }
-        val active = if (d.activeId == id) list.firstOrNull()?.id ?: "" else d.activeId
+        val active = if (d.activeId == id) list.firstOrNull()?.id ?: ANON_ID else d.activeId
         data = StoreData(active, list)
         privCache.remove(id)
         save()

@@ -68,13 +68,14 @@ fun BrowserApp(controller: BrowserController) {
             (active.internal == null && active.canGoBack)
         )
     BackHandler(enabled = canConsumeBack) { controller.uiBack() }
+    var profileSheetOpen by remember { mutableStateOf(false) }
 
     Column(
         Modifier
             .fillMaxSize()
             .statusBarsPadding()
     ) {
-        TabsBar(controller)
+        TabsBar(controller) { profileSheetOpen = true }
         AddressBar(controller, active)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (active == null) return@Box
@@ -94,18 +95,30 @@ fun BrowserApp(controller: BrowserController) {
 
     controller.nip07Prompt?.let { prompt -> Nip07Dialog(prompt, controller) }
     controller.siteDialog?.let { dialog -> SiteDialog(dialog, controller) }
+    if (profileSheetOpen) {
+        ProfileSheet(
+            controller = controller,
+            onDismiss = { profileSheetOpen = false },
+            onOpenNostr = { controller.openInternal(controller.activeTabId, "pb://nostr") },
+        )
+    }
 }
 
 @Composable
-private fun TabsBar(controller: BrowserController) {
+private fun TabsBar(controller: BrowserController, onProfileClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
             .padding(horizontal = 6.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
         controller.tabs.forEach { tab ->
             val selected = tab.id == controller.activeTabId
             Surface(
@@ -145,6 +158,9 @@ private fun TabsBar(controller: BrowserController) {
         ) {
             Icon(Icons.Default.Add, contentDescription = "Nouvel onglet")
         }
+        }
+        // Avatar de profil fixe à droite de la rangée d'onglets (hors défilement).
+        ProfileButton(controller, onClick = onProfileClick)
     }
 }
 

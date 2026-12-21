@@ -66,6 +66,16 @@ fun HomeScreen(controller: BrowserController) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        val activeIdent = controller.identities.firstOrNull { it.id == controller.activeIdentityId }
+        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            ProfileAvatar(activeIdent, size = 22.dp)
+            Spacer(Modifier.width(6.dp))
+            Text(
+                "Profil Nostr : " + (activeIdent?.label ?: "anonyme (aucune clé)"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
         Spacer(Modifier.height(16.dp))
         OutlinedTextField(
             value = query,
@@ -175,7 +185,7 @@ fun AboutScreen(controller: BrowserController) {
         Text("À propos de Private Browser", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text(
-            "ProAppli Private Browser — version Android 0.1.0.\n\n" +
+            "ProAppli Private Browser — version Android 0.1.1.\n\n" +
                 "Navigateur web libre orienté vie privée : pas de compte, pas de télémétrie, " +
                 "données stockées localement dans le profil de l'application.\n\n" +
                 "Formats de fichiers, adresses pb:// et moteur de recherche sont partagés avec " +
@@ -391,7 +401,7 @@ fun SettingsScreen(controller: BrowserController) {
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            "Version 0.1.0 — paquet com.proappli.browser — GPL-3.0-or-later.",
+            "Version 0.1.1 — paquet com.proappli.browser — GPL-3.0-or-later.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -500,7 +510,21 @@ fun NostrScreen(controller: BrowserController) {
         Spacer(Modifier.height(12.dp))
         val active = controller.identities.firstOrNull { it.id == controller.activeIdentityId }
         if (active == null) {
-            Text("Aucune identité pour l'instant. Créez-en une ou importez votre clé.", style = MaterialTheme.typography.bodyMedium)
+            if (controller.identities.isEmpty()) {
+                Text("Aucune identité pour l'instant. Créez-en une ou importez votre clé.", style = MaterialTheme.typography.bodyMedium)
+            } else {
+                Text(
+                    "Mode anonyme : aucun profil Nostr utilisé. Les sites compatibles NIP-07 reçoivent un refus " +
+                        "sans demande et les jeux ProAppli ne reçoivent aucune clé.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Choisissez un profil ci-dessous pour quitter le mode anonyme.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         } else {
             Text("Identité active : ${active.label}", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
@@ -537,6 +561,11 @@ fun NostrScreen(controller: BrowserController) {
                 enabled = canSign,
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Afficher / sauvegarder la clé privée (nsec)") }
+            Spacer(Modifier.height(6.dp))
+            OutlinedButton(
+                onClick = { controller.setAnonymousProfile() },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Passer en mode anonyme (aucune clé)") }
         }
         Spacer(Modifier.height(12.dp))
         Text("Toutes les identités", style = MaterialTheme.typography.titleMedium)
