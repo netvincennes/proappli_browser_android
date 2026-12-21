@@ -2,6 +2,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Caméra : uniquement pour scanner un QR code Nostr (import de compte), jamais en arrière-plan. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.autofocus"
+        android:required="false" />
     <!-- Android 9 et antérieurs seulement : téléchargements vers le dossier public. -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"

@@ -9,8 +9,10 @@ Application Kotlin/Compose avec **Android System WebView** (Chromium) et **Nostr
 
 ## Ce que fait la V1
 
+- **Premier lancement (obligatoire)** : créer un compte Nostr ou importer un compte existant (nsec/npub/nprofile/clé hex collés, ou **QR code** scanné par la caméra via ZXing, sans Google Play Services). La clé privée est chiffrée par Android Keystore.
+- **QR code** : génération du QR npub et du QR nsec (sauvegarde / import sur un autre appareil) dans ⋮ › Identité Nostr.
 - Onglets normaux et privés, barre d'adresse et de recherche (moteurs ProAppli Search, DuckDuckGo, Startpage, Brave, Qwant).
-- Accueil local `pb://home`, pages internes : `pb://about`, `pb://bookmarks`, `pb://history`, `pb://settings`, `pb://nostr` (alias `pb://identity`, `pb://backup`). Les autres `pb://` affichent « page non disponible sur Android ».
+- Accueil local `pb://home`, `pb://play` (catalogue des jeux web ProAppli, mêmes liens que le bureau ; `pb://play/chess` ouvre les échecs), pages internes : `pb://about`, `pb://bookmarks`, `pb://history`, `pb://settings`, `pb://nostr` (alias `pb://identity`, `pb://backup`). Les autres `pb://` affichent « page non disponible sur Android ».
 - Blocage des publicités/pisteurs par interception des requêtes (liste intégrée + listes blanche/noire des réglages), bouclier 🛡 par site, comptage dans `_blocked_events`.
 - Niveaux de protection : Standard, Strict (passage forcé en HTTPS), Désactivé. Nettoyage des paramètres de suivi (`utm_*`, `fbclid`, `gclid`, `si`…).
 - Favoris, historique, réglages avec les **mêmes fichiers et formats** que la version Linux/Windows.
@@ -39,6 +41,7 @@ Le DNS est celui du système : pour un DNS chiffré, activer le DNS privé Andro
 - Pas de client mail, messages privés, annonces, forums, radio/météo/vidéos/jeux intégrés, gestionnaire de mots de passe, ni page `pb://feed` (V2).
 - Pas de relais Nostr dans l'application (l'identité et NIP-07 fonctionnent sur les sites ; le fil public viendra ensuite).
 - Onglets privés : l'historique n'est pas enregistré et cookies/cache sont effacés à la fermeture du dernier onglet privé, mais le WebView partage son stockage de cookies avec les onglets normaux pendant la session (pas de profil WebView isolé).
+- `pb://play` : jeux web de proappli.com uniquement ; les jeux intégrés locaux du bureau (Flappy, Pingouins) ne sont pas encore embarqués.
 - Pas encore d'upload de fichier, de plein écran vidéo ni de traduction de pages.
 - Toolbar sans mode « lecteur » ni regroupement d'onglets.
 

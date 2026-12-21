@@ -69,7 +69,7 @@ import java.net.URLEncoder
 import java.util.Collections
 import java.util.concurrent.Executors
 
-enum class InternalPage { HOME, ABOUT, BOOKMARKS, HISTORY, SETTINGS, NOSTR, UNAVAILABLE }
+enum class InternalPage { HOME, PLAY, ABOUT, BOOKMARKS, HISTORY, SETTINGS, NOSTR, UNAVAILABLE }
 
 data class TabState(
     val id: Long,
@@ -150,6 +150,9 @@ class BrowserController(val activity: Activity) {
         private set
     var sessionBlocked by mutableStateOf(0)
         private set
+    /** Premier lancement : créer ou importer un compte Nostr avant d'utiliser le navigateur. */
+    var onboardingVisible by mutableStateOf(false)
+        private set
 
     init {
         documentStartSupported = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
@@ -158,6 +161,7 @@ class BrowserController(val activity: Activity) {
         bookmarks.addAll(bookmarksStore.load())
         refreshBlocker()
         refreshIdentities()
+        onboardingVisible = !settings.onboarding_done && identities.isEmpty()
         newTab(select = true)
     }
 
@@ -183,6 +187,7 @@ class BrowserController(val activity: Activity) {
 
     private fun titleFor(page: InternalPage): String = when (page) {
         InternalPage.HOME -> "Accueil"
+        InternalPage.PLAY -> "Jeux"
         InternalPage.ABOUT -> "À propos"
         InternalPage.BOOKMARKS -> "Favoris"
         InternalPage.HISTORY -> "Historique"
@@ -356,8 +361,17 @@ class BrowserController(val activity: Activity) {
         val clean = pbUrl.trim().lowercase()
         val page: InternalPage
         var unavailable = ""
+        if (clean.startsWith("pb://play/")) {
+            val game = clean.removePrefix("pb://play/").trim('/')
+            if (game == "chess" || game == "echecs") {
+                // Même raccourci que le bureau : pb://play/chess ouvre les échecs en ligne.
+                loadUrl(tabId, "https://proappli.com/_play/chess/")
+                return
+            }
+        }
         when {
             clean == "pb://home" || clean.startsWith("pb://home?") -> page = InternalPage.HOME
+            clean == "pb://play" || clean.startsWith("pb://play?") || clean.startsWith("pb://play/") -> page = InternalPage.PLAY
             clean == "pb://about" || clean.startsWith("pb://about?") -> page = InternalPage.ABOUT
             clean == "pb://bookmarks" -> page = InternalPage.BOOKMARKS
             clean == "pb://history" -> page = InternalPage.HISTORY
@@ -877,25 +891,38 @@ class BrowserController(val activity: Activity) {
         identities.clear()
         identities.addAll(d.identities)
         activeIdentityId = d.activeId
+        if (onboardingVisible && identities.isNotEmpty()) completeOnboarding()
     }
 
-    fun createIdentity(name: String) {
-        try {
-            val ident = identityStore.createIdentity(name)
-            refreshIdentities()
-            toast("Identité créée (${shortNpub(ident.npub)})")
-        } catch (e: Exception) {
-            toast("Création impossible : ${e.message ?: "erreur"}")
+    /** Clôture l'assistant de premier lancement (onboarding_done dans settings.json). */
+    fun completeOnboarding() {
+        onboardingVisible = false
+        if (!settings.onboarding_done) {
+            updateSettings(settings.copy(onboarding_done = true))
         }
     }
 
-    fun importIdentity(value: String, name: String) {
-        try {
+    fun createIdentity(name: String): Boolean {
+        return try {
+            val ident = identityStore.createIdentity(name)
+            refreshIdentities()
+            toast("Identité créée (${shortNpub(ident.npub)})")
+            true
+        } catch (e: Exception) {
+            toast("Création impossible : ${e.message ?: "erreur"}")
+            false
+        }
+    }
+
+    fun importIdentity(value: String, name: String): Boolean {
+        return try {
             val ident = identityStore.importIdentity(value, name)
             refreshIdentities()
             toast("Identité importée (${shortNpub(ident.npub)})")
+            true
         } catch (e: Exception) {
             toast("Import impossible : ${e.message ?: "clé invalide"}")
+            false
         }
     }
 

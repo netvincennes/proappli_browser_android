@@ -58,6 +58,10 @@ import com.proappli.browser.browser.TabState
 
 @Composable
 fun BrowserApp(controller: BrowserController) {
+    if (controller.onboardingVisible) {
+        OnboardingScreen(controller)
+        return
+    }
     val active = controller.tabs.firstOrNull { it.id == controller.activeTabId }
     val canConsumeBack = active != null && (
         (active.internal != null && active.internal != InternalPage.HOME) ||
@@ -76,6 +80,7 @@ fun BrowserApp(controller: BrowserController) {
             if (active == null) return@Box
             when (active.internal) {
                 InternalPage.HOME -> HomeScreen(controller)
+                InternalPage.PLAY -> PlayScreen(controller)
                 InternalPage.ABOUT -> AboutScreen(controller)
                 InternalPage.BOOKMARKS -> BookmarksScreen(controller)
                 InternalPage.HISTORY -> HistoryScreen(controller)
@@ -232,6 +237,10 @@ private fun AddressBar(controller: BrowserController, active: TabState?) {
                 DropdownMenuItem(
                     text = { Text("Favoris") },
                     onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://bookmarks") },
+                )
+                DropdownMenuItem(
+                    text = { Text("Jeux (pb://play)") },
+                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://play") },
                 )
                 DropdownMenuItem(
                     text = { Text("Historique") },

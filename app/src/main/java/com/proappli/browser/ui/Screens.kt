@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -98,7 +99,7 @@ fun HomeScreen(controller: BrowserController) {
                 modifier = Modifier.weight(1f),
             ) { Text("ProAppli") }
             OutlinedButton(
-                onClick = { controller.navigate(controller.activeTabId, "https://proappli.com/_play/") },
+                onClick = { controller.openInternal(controller.activeTabId, "pb://play") },
                 modifier = Modifier.weight(1f),
             ) { Text("Jeux ProAppli") }
         }
@@ -478,6 +479,7 @@ fun NostrScreen(controller: BrowserController) {
     var importName by remember { mutableStateOf("") }
     var reveal by remember { mutableStateOf<Pair<NostrIdentity, String>?>(null) }
     var deleteTarget by remember { mutableStateOf<NostrIdentity?>(null) }
+    var qrNpub by remember { mutableStateOf<NostrIdentity?>(null) }
     var allowedSites by remember { mutableStateOf(controller.nip07AllowedSites()) }
 
     LaunchedEffect(Unit) { controller.refreshIdentities() }
@@ -522,14 +524,19 @@ fun NostrScreen(controller: BrowserController) {
                     modifier = Modifier.weight(1f),
                 ) { Text("Copier npub") }
                 OutlinedButton(
-                    onClick = {
-                        val nsec = controller.exportNsec(active.id)
-                        if (nsec != null) reveal = active to nsec else controller.toast("Clé privée indisponible")
-                    },
-                    enabled = canSign,
+                    onClick = { qrNpub = active },
                     modifier = Modifier.weight(1f),
-                ) { Text("Clé privée") }
+                ) { Text("QR npub") }
             }
+            Spacer(Modifier.height(6.dp))
+            OutlinedButton(
+                onClick = {
+                    val nsec = controller.exportNsec(active.id)
+                    if (nsec != null) reveal = active to nsec else controller.toast("Clé privée indisponible")
+                },
+                enabled = canSign,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Afficher / sauvegarder la clé privée (nsec)") }
         }
         Spacer(Modifier.height(12.dp))
         Text("Toutes les identités", style = MaterialTheme.typography.titleMedium)
@@ -571,28 +578,18 @@ fun NostrScreen(controller: BrowserController) {
         }, modifier = Modifier.fillMaxWidth()) { Text("Créer une nouvelle identité Nostr") }
         Spacer(Modifier.height(12.dp))
         Text("Importer une clé", style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(
-            value = importValue,
-            onValueChange = { importValue = it },
-            label = { Text("nsec1… / npub1… / clé hex") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
+        NostrImportControls(
+            importValue = importValue,
+            onImportValueChange = { importValue = it },
+            importName = importName,
+            onImportNameChange = { importName = it },
+            onImport = {
+                if (importValue.isNotBlank() && controller.importIdentity(importValue, importName)) {
+                    importValue = ""
+                    importName = ""
+                }
+            },
         )
-        OutlinedTextField(
-            value = importName,
-            onValueChange = { importName = it },
-            label = { Text("Nom (facultatif)") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-        )
-        Spacer(Modifier.height(4.dp))
-        Button(onClick = {
-            if (importValue.isNotBlank()) {
-                controller.importIdentity(importValue, importName)
-                importValue = ""
-                importName = ""
-            }
-        }, modifier = Modifier.fillMaxWidth()) { Text("Importer") }
         Spacer(Modifier.height(16.dp))
         Text("Autorisations NIP-07 (« Toujours »)", style = MaterialTheme.typography.titleMedium)
         if (allowedSites.isEmpty()) {
@@ -623,8 +620,16 @@ fun NostrScreen(controller: BrowserController) {
             text = {
                 Column {
                     Text(
-                        "À garder secrète. Copiez-la dans un gestionnaire de mots de passe ou sur papier pour sauvegarder l'identité ${ident.label}.",
+                        "À garder secrète. Copiez-la dans un gestionnaire de mots de passe, sur papier, " +
+                            "ou scannez ce QR depuis un autre appareil pour importer l'identité ${ident.label}.",
                         style = MaterialTheme.typography.bodySmall,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    QrImage(
+                        nsec,
+                        modifier = Modifier
+                            .size(220.dp)
+                            .align(Alignment.CenterHorizontally),
                     )
                     Spacer(Modifier.height(8.dp))
                     SelectionContainer { Text(nsec, fontFamily = FontFamily.Monospace, fontSize = 12.sp) }
@@ -637,6 +642,35 @@ fun NostrScreen(controller: BrowserController) {
                 }) { Text("Copier") }
             },
             dismissButton = { TextButton(onClick = { reveal = null }) { Text("Fermer") } },
+        )
+    }
+
+    qrNpub?.let { ident ->
+        AlertDialog(
+            onDismissRequest = { qrNpub = null },
+            title = { Text("QR npub") },
+            text = {
+                Column {
+                    QrImage(
+                        ident.npub,
+                        modifier = Modifier
+                            .size(240.dp)
+                            .align(Alignment.CenterHorizontally),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "QR de la clé publique (npub) : à scanner pour vous ajouter ou importer ce compte en lecture seule. Il ne donne pas accès à la clé privée.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    controller.copyToClipboard("npub", ident.npub)
+                    qrNpub = null
+                }) { Text("Copier npub") }
+            },
+            dismissButton = { TextButton(onClick = { qrNpub = null }) { Text("Fermer") } },
         )
     }
 
