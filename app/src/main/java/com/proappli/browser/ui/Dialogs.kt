@@ -20,9 +20,42 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
 import com.proappli.browser.browser.BrowserController
 import com.proappli.browser.browser.Nip07Prompt
+import com.proappli.browser.browser.PasswordPrompt
 import com.proappli.browser.browser.SiteDialogState
+
+@Composable
+fun PasswordPromptDialog(prompt: PasswordPrompt, controller: BrowserController) {
+    AlertDialog(
+        onDismissRequest = { controller.answerPasswordPrompt(false) },
+        title = { Text(if (prompt.isUpdate) "Mettre à jour le mot de passe ?" else "Enregistrer le mot de passe ?") },
+        text = {
+            Column {
+                Text(prompt.host, fontWeight = FontWeight.Bold)
+                Text("Identifiant : ${prompt.username.ifBlank { "(aucun)" }}")
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Le mot de passe est chiffré sur l'appareil (Android Keystore) et rempli automatiquement sur ce site.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            Row {
+                TextButton(onClick = { controller.answerPasswordPrompt(false, never = true) }) { Text("Ne plus proposer") }
+                TextButton(onClick = { controller.answerPasswordPrompt(true) }) {
+                    Text(if (prompt.isUpdate) "Mettre à jour" else "Enregistrer")
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { controller.answerPasswordPrompt(false) }) { Text("Pas maintenant") }
+        },
+    )
+}
 
 @Composable
 fun FeedbackDialog(controller: BrowserController) {

@@ -63,9 +63,13 @@ import com.proappli.browser.data.DmMessage
 import com.proappli.browser.data.DmPeer
 import com.proappli.browser.data.HistoryEntry
 import com.proappli.browser.data.HistoryStore
+import com.proappli.browser.data.ImportResult
+import com.proappli.browser.data.Login
 import com.proappli.browser.data.NostrEvents
 import com.proappli.browser.data.NostrRelayClient
 import com.proappli.browser.data.NostrStore
+import com.proappli.browser.data.PasswordStore
+import com.proappli.browser.data.PasswordsScript
 import com.proappli.browser.data.PreparedZap
 import com.proappli.browser.data.Privacy
 import com.proappli.browser.data.SettingsStore
@@ -81,6 +85,7 @@ import com.proappli.browser.nostr.Nip07Script
 import com.proappli.browser.nostr.Nip17
 import com.proappli.browser.nostr.NostrCrypto
 import com.proappli.browser.nostr.NostrIdentity
+import com.proappli.browser.nostr.SecretCipher
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -104,9 +109,18 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 
-enum class InternalPage { HOME, PLAY, ZAPS, FEED, DM, CONTACTS, UPDATE, DNS, ABOUT, BOOKMARKS, HISTORY, SETTINGS, NOSTR, UNAVAILABLE }
+enum class InternalPage { HOME, PLAY, ZAPS, FEED, DM, CONTACTS, PASSWORDS, UPDATE, DNS, ABOUT, BOOKMARKS, HISTORY, SETTINGS, NOSTR, UNAVAILABLE }
 
 data class PrivateDnsState(val supported: Boolean, val active: Boolean, val serverName: String?)
+
+data class PasswordPrompt(
+    val origin: String,
+    val host: String,
+    val username: String,
+    val formAction: String,
+    val password: String,
+    val isUpdate: Boolean,
+)
 
 data class FeedNote(
     val id: String,
@@ -162,6 +176,8 @@ class BrowserController(val activity: Activity) {
     private val relayClient = NostrRelayClient()
     private val identityStore = IdentityStore(paths.identitiesFile)
     private val nip07Perms = Nip07Perms(paths.nip07SitesFile)
+    private val passwordStore: PasswordStore by lazy { PasswordStore.withAndroidKeystore(paths.profileDir, SecretCipher()) }
+    private var passwordStoreLoaded = false
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val ioExecutor = Executors.newSingleThreadExecutor()
@@ -254,6 +270,13 @@ class BrowserController(val activity: Activity) {
     var feedDraftPrefill by mutableStateOf<String?>(null)
         private set
 
+    // ---- gestionnaire de mots de passe ----
+    val passwordLogins = mutableStateListOf<Login>()
+    var passwordError by mutableStateOf<String?>(null)
+        private set
+    var passwordPrompt by mutableStateOf<PasswordPrompt?>(null)
+        private set
+
     // ---- état Compose ----
     val tabs = mutableStateListOf<TabState>()
     var activeTabId by mutableStateOf(-1L)
@@ -333,6 +356,7 @@ class BrowserController(val activity: Activity) {
     private fun titleFor(page: InternalPage): String = when (page) {
         InternalPage.HOME -> "Accueil"
         InternalPage.PLAY -> "Jeux"
+        InternalPage.PASSWORDS -> "Mots de passe"
         InternalPage.ZAPS -> "Zaps"
         InternalPage.FEED -> "Fil public"
         InternalPage.DM -> "Messages privés"
@@ -575,6 +599,7 @@ class BrowserController(val activity: Activity) {
         when {
             clean == "pb://home" || clean.startsWith("pb://home?") -> page = InternalPage.HOME
             clean == "pb://play" || clean.startsWith("pb://play?") || clean.startsWith("pb://play/") -> page = InternalPage.PLAY
+            clean == "pb://passwords" || clean.startsWith("pb://passwords?") -> page = InternalPage.PASSWORDS
             clean == "pb://zaps" || clean.startsWith("pb://zaps?") || clean == "pb:zaps" || clean.startsWith("pb:zaps?") -> page = InternalPage.ZAPS
             clean == "pb://feed" || clean.startsWith("pb://feed?") -> page = InternalPage.FEED
             clean == "pb://dm" || clean.startsWith("pb://dm?") -> page = InternalPage.DM
@@ -609,6 +634,7 @@ class BrowserController(val activity: Activity) {
         if (page == InternalPage.FEED) openFeed()
         if (page == InternalPage.DM) loadDmPeers()
         if (page == InternalPage.CONTACTS) loadContacts()
+        if (page == InternalPage.PASSWORDS) refreshPasswords()
     }
 
     fun goHome() = openInternal(activeTabId, "pb://home")
@@ -765,6 +791,10 @@ class BrowserController(val activity: Activity) {
                 WebViewCompat.addDocumentStartJavaScript(wv, Nip07Script.STUB_JS, setOf("*"))
             } catch (_: Exception) {
             }
+            try {
+                WebViewCompat.addDocumentStartJavaScript(wv, PasswordsScript.JS, setOf("*"))
+            } catch (_: Exception) {
+            }
         }
 
         wv.webViewClient = object : WebViewClient() {
@@ -836,6 +866,7 @@ class BrowserController(val activity: Activity) {
                 }
                 if (!documentStartSupported) {
                     view.evaluateJavascript(Nip07Script.STUB_JS, null)
+                    view.evaluateJavascript(PasswordsScript.JS, null)
                 }
             }
 
@@ -2634,8 +2665,200 @@ class BrowserController(val activity: Activity) {
     private inner class PbAndroidBridge(private val tabId: Long) {
         @JavascriptInterface
         fun postMessage(msg: String) {
-            scope.launch { handleNostrBridge(tabId, msg) }
+            scope.launch { handleBridgeMessage(tabId, msg) }
         }
+    }
+
+    private suspend fun handleBridgeMessage(tabId: Long, msg: String) {
+        val t = try {
+            JSONObject(msg).optString("t", "")
+        } catch (_: Exception) {
+            ""
+        }
+        if (t == "query" || t == "save") {
+            handlePasswordBridge(tabId, msg)
+            return
+        }
+        handleNostrBridge(tabId, msg)
+    }
+
+    // ------------------------------------------------------ mots de passe : page
+
+    private fun ensurePasswordsLoaded() {
+        if (!passwordStoreLoaded) {
+            passwordStore.load()
+            passwordStoreLoaded = true
+        }
+    }
+
+    fun refreshPasswords() {
+        ensurePasswordsLoaded()
+        passwordError = passwordStore.lastError
+        passwordLogins.clear()
+        passwordLogins.addAll(passwordStore.search())
+    }
+
+    fun togglePasswordsEnabled() {
+        updateSettings(settings.copy(passwords_enabled = !settings.passwords_enabled))
+        toast(if (settings.passwords_enabled) "Enregistrement et remplissage activés" else "Enregistrement et remplissage désactivés")
+    }
+
+    fun addPasswordManually(url: String, username: String, password: String): Boolean {
+        val o = PasswordStore.originOf(url)
+        if (o.isEmpty()) {
+            toast("Adresse de site invalide (http:// ou https://)")
+            return false
+        }
+        if (password.isEmpty()) {
+            toast("Mot de passe vide")
+            return false
+        }
+        ensurePasswordsLoaded()
+        passwordStore.upsert(o, username.trim(), password, title = o.substringAfter("://").substringBefore("/"))
+        passwordStore.save()
+        refreshPasswords()
+        toast("Identifiant enregistré")
+        return true
+    }
+
+    fun deletePassword(guid: String) {
+        ensurePasswordsLoaded()
+        passwordStore.delete(guid)
+        passwordStore.save()
+        refreshPasswords()
+        toast("Identifiant supprimé")
+    }
+
+    fun deleteAllPasswords() {
+        ensurePasswordsLoaded()
+        passwordStore.deleteAll()
+        passwordStore.save()
+        refreshPasswords()
+        toast("Mots de passe supprimés")
+    }
+
+    fun copyPasswordUsername(guid: String) {
+        ensurePasswordsLoaded()
+        val x = passwordStore.get(guid) ?: return
+        copyToClipboard("Identifiant", x.username)
+    }
+
+    fun copyPasswordValue(guid: String) {
+        ensurePasswordsLoaded()
+        val x = passwordStore.get(guid) ?: return
+        copyToClipboard("Mot de passe", x.password)
+        passwordStore.markUsed(guid)
+        passwordStore.save()
+    }
+
+    fun importPasswordsCsv(text: String): ImportResult? {
+        return try {
+            ensurePasswordsLoaded()
+            val res = passwordStore.importCsvText(text)
+            passwordStore.save()
+            refreshPasswords()
+            toast(res.summaryFr())
+            res
+        } catch (e: Exception) {
+            toast("Import impossible : ${e.message ?: "CSV invalide"}")
+            null
+        }
+    }
+
+    fun exportPasswordsCsv(format: String): String {
+        ensurePasswordsLoaded()
+        return passwordStore.exportCsvText(format)
+    }
+
+    fun neverSavedOrigins(): List<String> {
+        ensurePasswordsLoaded()
+        return passwordStore.neverSave.sorted()
+    }
+
+    fun removeNeverSaved(origin: String) {
+        ensurePasswordsLoaded()
+        passwordStore.removeNever(origin)
+        passwordStore.save()
+        refreshPasswords()
+    }
+
+    // ---- pont mots de passe (injecté dans les pages) ----
+
+    private fun passwordPageAllowed(url: String): Boolean {
+        val o = PasswordStore.originOf(url)
+        return o.startsWith("https://") || o.startsWith("http://localhost") || o.startsWith("http://127.0.0.1")
+    }
+
+    private fun handlePasswordBridge(tabId: Long, msg: String) {
+        try {
+            val tab = tabs.firstOrNull { it.id == tabId } ?: return
+            if (tab.internal != null) return
+            val url = tab.url
+            if (!passwordPageAllowed(url)) return
+            ensurePasswordsLoaded()
+            val origin = PasswordStore.originOf(url)
+            if (origin.isEmpty() || !settings.passwords_enabled || passwordStore.isNever(origin)) return
+            val req = JSONObject(msg)
+            val wv = webViews[tabId] ?: return
+            when (req.optString("t")) {
+                "query" -> {
+                    val rows = passwordStore.forOrigin(origin)
+                    if (rows.isEmpty()) return
+                    val arr = JSONArray()
+                    for (x in rows) arr.put(JSONObject().put("u", x.username).put("p", x.password))
+                    val js = "window.__pbPwFill && window.__pbPwFill(${JSONObject.quote(origin)}, $arr);"
+                    mainHandler.post { wv.evaluateJavascript(js, null) }
+                }
+                "save" -> {
+                    if (passwordPrompt != null) return
+                    val p = req.optString("p", "")
+                    if (p.isEmpty()) return
+                    var u = req.optString("u", "").trim()
+                    val old = req.optString("o", "")
+                    if (u.isEmpty()) {
+                        val rows = passwordStore.forOrigin(origin)
+                        var match = if (old.isNotEmpty()) rows.filter { it.password == p || it.password == old } else rows.filter { it.password == p }
+                        if (match.isEmpty() && old.isNotEmpty() && rows.size == 1) match = rows
+                        u = match.firstOrNull()?.username ?: ""
+                    }
+                    val existing = passwordStore.forOrigin(origin).firstOrNull { it.username == u }
+                    if (existing != null && existing.password == p) {
+                        passwordStore.markUsed(existing.guid)
+                        passwordStore.save()
+                        return
+                    }
+                    passwordPrompt = PasswordPrompt(
+                        origin = origin,
+                        host = origin.substringAfter("://"),
+                        username = u,
+                        formAction = req.optString("a", ""),
+                        password = p,
+                        isUpdate = existing != null,
+                    )
+                }
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    fun answerPasswordPrompt(save: Boolean, never: Boolean = false) {
+        val prompt = passwordPrompt ?: return
+        passwordPrompt = null
+        ensurePasswordsLoaded()
+        if (never) {
+            passwordStore.addNever(prompt.origin)
+            passwordStore.save()
+            toast("Site ajouté aux sites jamais enregistrés")
+            return
+        }
+        if (!save) return
+        passwordStore.upsert(
+            prompt.origin, prompt.username.trim(), prompt.password,
+            formAction = prompt.formAction, title = prompt.host,
+        )
+        passwordStore.save()
+        refreshPasswords()
+        toast(if (prompt.isUpdate) "Mot de passe mis à jour" else "Mot de passe enregistré")
     }
 
     private fun siteForTab(tabId: Long): String {

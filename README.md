@@ -1,11 +1,18 @@
 # ProAppli Private Browser — Android (com.proappli.browser)
 
-Version Android **0.5.0** du navigateur libre et local-first de ProAppli.
+Version Android **0.6.0** du navigateur libre et local-first de ProAppli.
 Application Kotlin/Compose avec **Android System WebView** (Chromium), **Nostr (NIP-07, relais, fil, messages privés, contacts)** et **zaps Lightning**.
 
 - Paquet : `com.proappli.browser` — libellé : « Private Browser »
 - Licence : GPL-3.0-or-later (voir LICENSE ; la partie serveur `proappli.com` est AGPL-3.0-or-later)
 - Signature release : clé officielle Proappli (`~/.android/proappli-release.keystore`), même certificat que Talk.
+
+## Nouveautés 0.6.0
+
+- **Gestionnaire de mots de passe `pb://passwords`** : coffre local `profiles/default/passwords.enc` (AES-256-GCM, même format que le bureau) dont la clé 32 octets est chiffrée par Android Keystore (`passwords.key`, préfixe `pbsec1:`) ; page de gestion (recherche, afficher/masquer, copier identifiant/mot de passe, QR, ajouter, supprimer, tout supprimer).
+- **Remplissage automatique et proposition d'enregistrement** dans WebView via un script injecté au démarrage (même logique que le bureau), uniquement sur `https://` (et `localhost`/`127.0.0.1`), désactivable (`passwords_enabled`), sites « jamais enregistrés ».
+- **Import/export CSV** compatibles Firefox, Chrome/Edge/Brave, Bitwarden, KeePassXC (via le sélecteur de fichiers Android).
+- `passwords.key` d'un profil bureau venu en clair est rechiffré par Keystore à la première ouverture.
 
 ## Nouveautés 0.5.0
 

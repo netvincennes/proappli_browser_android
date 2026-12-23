@@ -107,6 +107,7 @@ fun BrowserApp(controller: BrowserController) {
                     InternalPage.FEED -> FeedScreen(controller)
                     InternalPage.DM -> DmScreen(controller)
                     InternalPage.CONTACTS -> ContactsScreen(controller)
+                    InternalPage.PASSWORDS -> PasswordsScreen(controller)
                     InternalPage.UPDATE -> UpdateScreen(controller)
                     InternalPage.DNS -> DnsScreen(controller)
                     InternalPage.ABOUT -> AboutScreen(controller)
@@ -129,6 +130,7 @@ fun BrowserApp(controller: BrowserController) {
 
     controller.nip07Prompt?.let { prompt -> Nip07Dialog(prompt, controller) }
     controller.siteDialog?.let { dialog -> SiteDialog(dialog, controller) }
+    controller.passwordPrompt?.let { prompt -> PasswordPromptDialog(prompt, controller) }
     if (controller.updateAskVisible) UpdateAskDialog(controller)
     if (controller.updateAvailableVisible) UpdateAvailableDialog(controller)
     if (controller.feedbackVisible) FeedbackDialog(controller)
@@ -394,6 +396,10 @@ private fun AddressBar(controller: BrowserController, active: TabState?) {
                 DropdownMenuItem(
                     text = { Text("Contacts (pb://contacts)") },
                     onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://contacts") },
+                )
+                DropdownMenuItem(
+                    text = { Text("Mots de passe (pb://passwords)") },
+                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://passwords") },
                 )
                 DropdownMenuItem(
                     text = { Text("Favoris") },
