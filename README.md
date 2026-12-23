@@ -1,11 +1,15 @@
 # ProAppli Private Browser — Android (com.proappli.browser)
 
-Version Android **0.7.0** du navigateur libre et local-first de ProAppli.
+Version Android **0.8.0** du navigateur libre et local-first de ProAppli.
 Application Kotlin/Compose avec **Android System WebView** (Chromium), **Nostr (NIP-07, relais, fil, messages privés, contacts)** et **zaps Lightning**.
 
 - Paquet : `com.proappli.browser` — libellé : « Private Browser »
 - Licence : GPL-3.0-or-later (voir LICENSE ; la partie serveur `proappli.com` est AGPL-3.0-or-later)
 - Signature release : clé officielle Proappli (`~/.android/proappli-release.keystore`), même certificat que Talk.
+
+## Nouveautés 0.8.0
+
+- **Nostr social avancé** : onglets **Découvrir / Suivis** dans `pb://feed` ; liste d'abonnements locale `profiles/default/follows.json` (même format que `core/follows.py`), bouton « ＋ Suivre / ✓ Suivi » sur chaque note ; **réactions NIP-25** (kind 7, compteur et ❤️ par note, publication « + ») ; **republications NIP-18** (kind 6 avec JSON de la note d'origine) ; fil « Suivis » filtré sur les auteurs suivis.
 
 ## Nouveautés 0.7.0
 

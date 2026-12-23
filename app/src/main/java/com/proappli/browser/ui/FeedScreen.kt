@@ -80,6 +80,19 @@ fun FeedScreen(controller: BrowserController) {
             Spacer(Modifier.height(6.dp))
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (controller.feedMode == "discover") {
+                Button(onClick = { controller.switchFeedMode("discover") }, modifier = Modifier.weight(1f)) { Text("Découvrir") }
+            } else {
+                OutlinedButton(onClick = { controller.switchFeedMode("discover") }, modifier = Modifier.weight(1f)) { Text("Découvrir") }
+            }
+            if (controller.feedMode == "following") {
+                Button(onClick = { controller.switchFeedMode("following") }, modifier = Modifier.weight(1f)) { Text("Suivis (${controller.follows.size})") }
+            } else {
+                OutlinedButton(onClick = { controller.switchFeedMode("following") }, modifier = Modifier.weight(1f)) { Text("Suivis (${controller.follows.size})") }
+            }
+        }
         Spacer(Modifier.height(12.dp))
 
         Surface(
@@ -165,10 +178,20 @@ fun FeedScreen(controller: BrowserController) {
                     }
                     Row {
                         TextButton(onClick = { zapTarget = note }) { Text("⚡ Zapper") }
+                        val reacted = controller.reactedByMe[note.id] == true
+                        val reactCount = controller.reactionCounts[note.id] ?: 0
+                        TextButton(onClick = { controller.reactToNote(note) }) {
+                            Text((if (reacted) "❤️" else "🤍") + if (reactCount > 0) " $reactCount" else " Réagir")
+                        }
+                        TextButton(onClick = { controller.repostNote(note) }) { Text("🔁 Republier") }
+                    }
+                    Row {
+                        val following = controller.isFollowing(note.pubkey)
                         TextButton(onClick = {
-                            if (controller.addContact(controller.labelFor(note.pubkey), note.pubkey)) {
-                                // contact ajouté (nom repris du profil ou npub abrégé)
-                            }
+                            controller.toggleFollow(note.pubkey, controller.labelFor(note.pubkey))
+                        }) { Text(if (following) "✓ Suivi" else "＋ Suivre") }
+                        TextButton(onClick = {
+                            controller.addContact(controller.labelFor(note.pubkey), note.pubkey)
                         }) { Text("＋ Contact") }
                     }
                 }

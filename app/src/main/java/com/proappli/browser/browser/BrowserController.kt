@@ -69,6 +69,8 @@ import com.proappli.browser.data.DmMessage
 import com.proappli.browser.data.DmPeer
 import com.proappli.browser.data.FeedSource
 import com.proappli.browser.data.Feeds
+import com.proappli.browser.data.FollowEntry
+import com.proappli.browser.data.FollowsStore
 import com.proappli.browser.data.GeoPlace
 import com.proappli.browser.data.HistoryEntry
 import com.proappli.browser.data.HistoryStore
@@ -85,6 +87,7 @@ import com.proappli.browser.data.Privacy
 import com.proappli.browser.data.RadioStation
 import com.proappli.browser.data.RadiosCatalog
 import com.proappli.browser.data.SettingsStore
+import com.proappli.browser.data.SocialEvents
 import com.proappli.browser.data.Weather
 import com.proappli.browser.data.UpdateException
 import com.proappli.browser.data.UpdateFileInfo
@@ -142,6 +145,7 @@ data class FeedNote(
     val content: String,
     val createdAt: Long,
     val authorName: String = "",
+    val rawJson: String = "",
 )
 
 data class TabState(
@@ -262,6 +266,11 @@ class BrowserController(val activity: Activity) {
         private set
     var feedPublishing by mutableStateOf(false)
         private set
+    var feedMode by mutableStateOf("discover")
+        private set
+    val follows = mutableStateListOf<FollowEntry>()
+    val reactionCounts = mutableStateMapOf<String, Int>()
+    val reactedByMe = mutableStateMapOf<String, Boolean>()
     val profileLabels = mutableStateMapOf<String, String>()
     val contacts = mutableStateListOf<Contact>()
     val dmPeers = mutableStateListOf<DmPeer>()
@@ -352,6 +361,7 @@ class BrowserController(val activity: Activity) {
         bookmarks.addAll(bookmarksStore.load())
         refreshBlocker()
         refreshIdentities()
+        loadFollows()
         onboardingVisible = !settings.onboarding_done && identities.isEmpty()
         loadUpdateState()
         reloadNostrRelays()
@@ -1169,32 +1179,54 @@ class BrowserController(val activity: Activity) {
         } catch (_: Exception) {
             ""
         }
-        return FeedNote(id, pub, npub, content, ev.optLong("created_at", 0))
+        return FeedNote(id, pub, npub, content, ev.optLong("created_at", 0), rawJson = ev.toString())
     }
 
-    /** Ouvre pb://feed : affiche le cache local puis rafraîchit depuis les relais. */
+    /** Ouvre pb://feed : affiche le cache local (filtré selon Découvrir/Suivis) puis rafraîchit. */
     fun openFeed() {
+        if (follows.isEmpty()) loadFollows()
         scope.launch {
             val cached = withContext(Dispatchers.IO) { nostrStore.listCachedFeed(60) }
-            val cachedNotes = cached.mapNotNull { feedNoteFromEvent(it) }.map {
-                it.copy(authorName = profileLabels[it.pubkey] ?: it.npub.take(12) + "…")
-            }
+            val followSet = follows.map { it.pubkey }.toSet()
+            val cachedNotes = cached.mapNotNull { feedNoteFromEvent(it) }
+                .filter { feedMode != "following" || it.pubkey in followSet }
+                .map { it.copy(authorName = profileLabels[it.pubkey] ?: it.npub.take(12) + "…") }
             feedNotes.clear()
             feedNotes.addAll(cachedNotes)
             refreshFeed(manual = false)
         }
     }
 
+    fun switchFeedMode(mode: String) {
+        if (mode !in setOf("discover", "following") || mode == feedMode) return
+        feedMode = mode
+        feedNotes.clear()
+        openFeed()
+    }
+
     fun refreshFeed(manual: Boolean = true) {
         if (feedLoading) return
+        if (feedMode == "following" && follows.isEmpty()) {
+            feedNotes.clear()
+            feedStatus = "Aucun compte suivi : ajoutez des comptes avec « ＋ Suivre » sur une note de l'onglet Découvrir."
+            return
+        }
         feedLoading = true
         feedStatus = "Connexion aux relais…"
+        val mode = feedMode
+        val followedNow = follows.map { it.pubkey }
+        val myPub = activeIdentityOrNull()?.pubkeyHex.orEmpty()
         scope.launch {
             try {
-                val (notes, labels) = withContext(Dispatchers.IO) {
+                val (notes, labels, reactCounts, mine) = withContext(Dispatchers.IO) {
                     val filter = JSONObject()
                         .put("kinds", JSONArray().put(1))
-                        .put("limit", 60)
+                        .put("limit", if (mode == "following") 100 else 60)
+                    if (mode == "following") {
+                        val authors = JSONArray()
+                        for (pk in followedNow.take(400)) authors.put(pk)
+                        filter.put("authors", authors)
+                    }
                     val events = relayClient.query(nostrStore.enabledRelays(), listOf(filter), 9000)
                     val valid = events.filter { it.optInt("kind", 0) == 1 }
                     nostrStore.cacheFeedEvents(valid)
@@ -1202,10 +1234,32 @@ class BrowserController(val activity: Activity) {
                         .distinctBy { it.id }
                         .sortedByDescending { it.createdAt }
                     val labels = ensureProfiles(parsed.map { it.pubkey }.distinct().take(40))
-                    parsed to labels
+                    val counts = HashMap<String, Int>()
+                    val mineMap = HashMap<String, Boolean>()
+                    if (parsed.isNotEmpty()) {
+                        try {
+                            val ids = JSONArray()
+                            for (n in parsed.take(50)) ids.put(n.id)
+                            val rFilter = JSONObject().put("kinds", JSONArray().put(7)).put("#e", ids).put("limit", 500)
+                            val rEvents = relayClient.query(nostrStore.enabledRelays(), listOf(rFilter), 7000)
+                            for (rev in rEvents) {
+                                if (rev.optInt("kind", 0) != 7) continue
+                                val target = NostrEvents.tagValue(rev, "e")
+                                if (target.isEmpty()) continue
+                                counts[target] = (counts[target] ?: 0) + 1
+                                if (myPub.isNotEmpty() && rev.optString("pubkey").equals(myPub, true)) mineMap[target] = true
+                            }
+                        } catch (_: Exception) {
+                        }
+                    }
+                    Quad(parsed, labels, counts, mineMap)
                 }
                 profileLabels.putAll(labels)
-                if (notes.isNotEmpty()) {
+                reactionCounts.clear()
+                reactionCounts.putAll(reactCounts)
+                reactedByMe.clear()
+                reactedByMe.putAll(mine)
+                if (notes.isNotEmpty() || mode == "following" || manual) {
                     feedNotes.clear()
                     feedNotes.addAll(notes.map {
                         it.copy(authorName = labels[it.pubkey] ?: labelFor(it.pubkey))
@@ -1213,6 +1267,7 @@ class BrowserController(val activity: Activity) {
                 }
                 feedStatus = when {
                     notes.isNotEmpty() -> "${notes.size} note(s) reçue(s)"
+                    mode == "following" -> "Aucune note récente des comptes suivis."
                     feedNotes.isEmpty() -> "Aucune note reçue des relais (réessayez plus tard)."
                     else -> "Relais injoignables — affichage du cache local."
                 }
@@ -1223,6 +1278,101 @@ class BrowserController(val activity: Activity) {
             }
             if (manual && feedStatus?.contains("Relais injoignables") == true) toast(feedStatus!!)
         }
+    }
+
+    private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
+
+    // ---- abonnements locaux (follows.json) ----
+
+    private val followsFile: File get() = File(paths.profileDir, "follows.json")
+
+    fun loadFollows() {
+        val list = FollowsStore.load(followsFile)
+        follows.clear()
+        follows.addAll(list)
+    }
+
+    fun isFollowing(pubkey: String): Boolean = follows.any { it.pubkey == pubkey.lowercase() }
+
+    fun toggleFollow(pubkey: String, label: String = ""): Boolean {
+        val pk = pubkey.trim().lowercase()
+        if (pk.length != 64) {
+            toast("Clé publique invalide")
+            return false
+        }
+        val existing = follows.indexOfFirst { it.pubkey == pk }
+        if (existing >= 0) {
+            follows.removeAt(existing)
+            FollowsStore.save(followsFile, follows)
+            toast("Compte retiré des suivis")
+            return true
+        }
+        follows.add(FollowEntry(pk, label.trim().take(80), (System.currentTimeMillis() / 1000).toString()))
+        FollowsStore.save(followsFile, follows)
+        toast("Compte suivi")
+        return true
+    }
+
+    // ---- réactions (kind 7) et republications (kind 6) ----
+
+    fun reactToNote(note: FeedNote): Boolean {
+        val ident = activeIdentityOrNull() ?: run {
+            toast("Mode anonyme : choisissez un profil pour réagir")
+            return false
+        }
+        val priv = identityStore.privateKeyHex(ident.id) ?: run {
+            toast("Clé privée indisponible (lecture seule)")
+            return false
+        }
+        if (reactedByMe[note.id] == true) {
+            toast("Vous avez déjà réagi à cette note")
+            return false
+        }
+        scope.launch {
+            try {
+                val signed = SocialEvents.buildReaction(priv, ident.pubkeyHex, note.id, note.pubkey, "+")
+                val event = NostrEvents.toJson(signed)
+                val results = withContext(Dispatchers.IO) {
+                    relayClient.publish(nostrStore.enabledRelays(), event, 9000)
+                }
+                if (results.any { it.ok }) {
+                    reactionCounts[note.id] = (reactionCounts[note.id] ?: 0) + 1
+                    reactedByMe[note.id] = true
+                    toast("Réaction publiée ❤️")
+                } else {
+                    toast("Réaction refusée par les relais")
+                }
+            } catch (e: Exception) {
+                toast("Réaction impossible : ${e.message ?: "erreur"}")
+            }
+        }
+        return true
+    }
+
+    fun repostNote(note: FeedNote): Boolean {
+        val ident = activeIdentityOrNull() ?: run {
+            toast("Mode anonyme : choisissez un profil pour republier")
+            return false
+        }
+        val priv = identityStore.privateKeyHex(ident.id) ?: run {
+            toast("Clé privée indisponible (lecture seule)")
+            return false
+        }
+        scope.launch {
+            try {
+                val signed = SocialEvents.buildRepost(priv, ident.pubkeyHex, note.id, note.pubkey, note.rawJson)
+                val event = NostrEvents.toJson(signed)
+                val results = withContext(Dispatchers.IO) {
+                    relayClient.publish(nostrStore.enabledRelays(), event, 9000)
+                }
+                val ok = results.count { it.ok }
+                feedStatus = if (ok > 0) "Note republiée sur $ok/${results.size} relais" else "Republication refusée par les relais"
+                toast(if (ok > 0) "Note republiée" else "Republication impossible")
+            } catch (e: Exception) {
+                toast("Republication impossible : ${e.message ?: "erreur"}")
+            }
+        }
+        return true
     }
 
     /** Publie une note publique kind 1 avec le profil actif. Renvoie true si la publication est lancée. */
