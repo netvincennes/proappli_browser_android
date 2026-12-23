@@ -1,0 +1,167 @@
+package com.proappli.browser.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.proappli.browser.browser.BrowserController
+
+/** Contacts Nostr (pb://contacts), stockés dans browser.db (_contacts), comme sur le bureau. */
+@Composable
+fun ContactsScreen(controller: BrowserController) {
+    var name by remember { mutableStateOf("") }
+    var value by remember { mutableStateOf("") }
+    var notes by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) { controller.loadContacts() }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+    ) {
+        Text("Contacts", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(
+            "Carnet local (browser.db, table _contacts, même format que Linux/Windows). " +
+                "Les profils rencontrés sur Nostr y sont associés automatiquement ; vos ajouts manuels ne sont pas écrasés.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(12.dp))
+
+        if (controller.contacts.isEmpty()) {
+            Text(
+                "Aucun contact enregistré. Ajoutez un contact avec son npub, son nprofile ou sa clé hex.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            controller.contacts.forEach { contact ->
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                ) {
+                    Column(Modifier.padding(10.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(contact.label, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                            if (contact.nip05.isNotBlank()) {
+                                Text(
+                                    contact.nip05,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                        val npub = contact.npub
+                        if (npub.isNotBlank()) {
+                            Text(
+                                if (npub.length > 20) npub.take(16) + "…" + npub.takeLast(6) else npub,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (contact.notes.isNotBlank()) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(contact.notes, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { controller.openDmWith(contact.pubkey) },
+                                enabled = controller.activeIdentityOrNull() != null,
+                                modifier = Modifier.weight(1f),
+                            ) { Text("Écrire") }
+                            OutlinedButton(
+                                onClick = { controller.deleteContact(contact.pubkey) },
+                                modifier = Modifier.weight(1f),
+                            ) { Text("Supprimer") }
+                        }
+                    }
+                }
+                HorizontalDivider(Modifier.padding(vertical = 2.dp))
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.padding(12.dp)) {
+                Text("Ajouter un contact", style = MaterialTheme.typography.titleMedium)
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Nom (ex. David)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { value = it },
+                    label = { Text("npub1… / nprofile1… / clé hex") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Note (facultatif)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+                Spacer(Modifier.height(6.dp))
+                Button(
+                    onClick = {
+                        if (controller.addContact(name, value, notes)) {
+                            name = ""; value = ""; notes = ""
+                        }
+                    },
+                    enabled = value.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Ajouter le contact") }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Pour démarrer une conversation : bouton « Écrire » sur un contact, ou page Messages privés. " +
+                "Les messages privés nécessitent un profil Nostr actif (pas le mode anonyme).",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(16.dp))
+        OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) {
+            Text("Retour à l'accueil")
+        }
+    }
+}

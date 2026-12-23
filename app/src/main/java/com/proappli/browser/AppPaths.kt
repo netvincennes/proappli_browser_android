@@ -22,4 +22,5 @@ class AppPaths(context: Context) {
     val identitiesFile: File get() = File(profileDir, "identities.json")
     val nip07SitesFile: File get() = File(profileDir, "nip07_sites.json")
     val dbFile: File get() = File(profileDir, "browser.db")
+    val nostrDbFile: File get() = File(profileDir, "nostr.db")
 }

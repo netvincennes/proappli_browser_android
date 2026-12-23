@@ -25,8 +25,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // À augmenter à chaque APK publié (Android refuse une version plus ancienne).
-        versionCode = 3
-        versionName = "0.2.0"
+        versionCode = 4
+        versionName = "0.3.0"
     }
 
     signingConfigs {
@@ -82,6 +82,7 @@ dependencies {
     implementation(libs.androidx.webkit)
     implementation(libs.bcprov.jdk18on)
     implementation(libs.zxing.android.embedded)
+    implementation(libs.okhttp)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.tooling.preview)

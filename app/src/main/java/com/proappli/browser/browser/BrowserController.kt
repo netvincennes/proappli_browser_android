@@ -37,6 +37,7 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
@@ -51,8 +52,14 @@ import com.proappli.browser.data.BlockListInfo
 import com.proappli.browser.data.Bookmark
 import com.proappli.browser.data.BookmarksStore
 import com.proappli.browser.data.BrowserSettings
+import com.proappli.browser.data.Contact
+import com.proappli.browser.data.DmMessage
+import com.proappli.browser.data.DmPeer
 import com.proappli.browser.data.HistoryEntry
 import com.proappli.browser.data.HistoryStore
+import com.proappli.browser.data.NostrEvents
+import com.proappli.browser.data.NostrRelayClient
+import com.proappli.browser.data.NostrStore
 import com.proappli.browser.data.PreparedZap
 import com.proappli.browser.data.Privacy
 import com.proappli.browser.data.SettingsStore
@@ -65,6 +72,7 @@ import com.proappli.browser.nostr.Bech32
 import com.proappli.browser.nostr.IdentityStore
 import com.proappli.browser.nostr.Nip07Perms
 import com.proappli.browser.nostr.Nip07Script
+import com.proappli.browser.nostr.Nip17
 import com.proappli.browser.nostr.NostrCrypto
 import com.proappli.browser.nostr.NostrIdentity
 import kotlinx.coroutines.CompletableDeferred
@@ -90,9 +98,18 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 
-enum class InternalPage { HOME, PLAY, ZAPS, UPDATE, DNS, ABOUT, BOOKMARKS, HISTORY, SETTINGS, NOSTR, UNAVAILABLE }
+enum class InternalPage { HOME, PLAY, ZAPS, FEED, DM, CONTACTS, UPDATE, DNS, ABOUT, BOOKMARKS, HISTORY, SETTINGS, NOSTR, UNAVAILABLE }
 
 data class PrivateDnsState(val supported: Boolean, val active: Boolean, val serverName: String?)
+
+data class FeedNote(
+    val id: String,
+    val pubkey: String,
+    val npub: String,
+    val content: String,
+    val createdAt: Long,
+    val authorName: String = "",
+)
 
 data class TabState(
     val id: Long,
@@ -135,6 +152,8 @@ class BrowserController(val activity: Activity) {
     private val settingsStore = SettingsStore(paths.settingsFile)
     private val bookmarksStore = BookmarksStore(paths.bookmarksFile)
     private val historyStore = HistoryStore(appContext, paths.dbFile)
+    private val nostrStore = NostrStore(appContext, paths.nostrDbFile)
+    private val relayClient = NostrRelayClient()
     private val identityStore = IdentityStore(paths.identitiesFile)
     private val nip07Perms = Nip07Perms(paths.nip07SitesFile)
 
@@ -198,6 +217,27 @@ class BrowserController(val activity: Activity) {
 
     // ---- signalement de bug / suggestion ----
     var feedbackVisible by mutableStateOf(false)
+        private set
+
+    // ---- Nostr réseau : fil public, messages privés, contacts ----
+    val feedNotes = mutableStateListOf<FeedNote>()
+    var feedLoading by mutableStateOf(false)
+        private set
+    var feedStatus by mutableStateOf<String?>(null)
+        private set
+    var feedPublishing by mutableStateOf(false)
+        private set
+    val profileLabels = mutableStateMapOf<String, String>()
+    val contacts = mutableStateListOf<Contact>()
+    val dmPeers = mutableStateListOf<DmPeer>()
+    val dmMessages = mutableStateListOf<DmMessage>()
+    var dmSelectedPeer by mutableStateOf<String?>(null)
+        private set
+    var dmLoading by mutableStateOf(false)
+        private set
+    var dmSending by mutableStateOf(false)
+        private set
+    var dmStatus by mutableStateOf<String?>(null)
         private set
 
     // ---- état Compose ----
@@ -279,6 +319,9 @@ class BrowserController(val activity: Activity) {
         InternalPage.HOME -> "Accueil"
         InternalPage.PLAY -> "Jeux"
         InternalPage.ZAPS -> "Zaps"
+        InternalPage.FEED -> "Fil public"
+        InternalPage.DM -> "Messages privés"
+        InternalPage.CONTACTS -> "Contacts"
         InternalPage.UPDATE -> "Mises à jour"
         InternalPage.DNS -> "DNS sécurisé"
         InternalPage.ABOUT -> "À propos"
@@ -518,6 +561,9 @@ class BrowserController(val activity: Activity) {
             clean == "pb://home" || clean.startsWith("pb://home?") -> page = InternalPage.HOME
             clean == "pb://play" || clean.startsWith("pb://play?") || clean.startsWith("pb://play/") -> page = InternalPage.PLAY
             clean == "pb://zaps" || clean.startsWith("pb://zaps?") || clean == "pb:zaps" || clean.startsWith("pb:zaps?") -> page = InternalPage.ZAPS
+            clean == "pb://feed" || clean.startsWith("pb://feed?") -> page = InternalPage.FEED
+            clean == "pb://dm" || clean.startsWith("pb://dm?") -> page = InternalPage.DM
+            clean == "pb://contacts" || clean.startsWith("pb://contacts?") -> page = InternalPage.CONTACTS
             clean == "pb://update" || clean.startsWith("pb://update?") -> page = InternalPage.UPDATE
             clean == "pb://dns" || clean.startsWith("pb://dns?") -> page = InternalPage.DNS
             clean == "pb://about" || clean.startsWith("pb://about?") -> page = InternalPage.ABOUT
@@ -545,6 +591,9 @@ class BrowserController(val activity: Activity) {
         showActiveWebView()
         if (page == InternalPage.HISTORY) loadHistory()
         if (page == InternalPage.UPDATE) checkForUpdates(force = false, userInitiated = false)
+        if (page == InternalPage.FEED) openFeed()
+        if (page == InternalPage.DM) loadDmPeers()
+        if (page == InternalPage.CONTACTS) loadContacts()
     }
 
     fun goHome() = openInternal(activeTabId, "pb://home")
@@ -938,6 +987,476 @@ class BrowserController(val activity: Activity) {
         } catch (_: Exception) {
         }
         sessionBlocked = 0
+    }
+
+    // ------------------------------------------- Nostr réseau : fil, DM, contacts
+
+    private fun shortNpubFor(pubkey: String): String = try {
+        shortNpub(Bech32.npubFromHex(pubkey.lowercase()))
+    } catch (_: Exception) {
+        pubkey.take(10) + "…"
+    }
+
+    fun labelFor(pubkey: String): String {
+        val pk = pubkey.lowercase()
+        profileLabels[pk]?.takeIf { it.isNotBlank() }?.let { return it }
+        nostrStore.getProfile(pk)?.label?.takeIf { it.isNotBlank() }?.let { return it }
+        historyStore.getContact(pk)?.takeIf { it.isContact }?.label?.takeIf { it.isNotBlank() }?.let { return it }
+        return shortNpubFor(pk)
+    }
+
+    /** Complète les profils kind 0 manquants (relais de profils) et met à jour les libellés. */
+    private suspend fun ensureProfiles(pubkeys: Collection<String>, timeoutMs: Long = 7000): Map<String, String> {
+        val clean = pubkeys.map { it.lowercase() }.filter { it.length == 64 }.distinct()
+        if (clean.isEmpty()) return emptyMap()
+        val labels = HashMap<String, String>()
+        val missing = clean.filter { nostrStore.getProfile(it) == null }
+        if (missing.isNotEmpty()) {
+            try {
+                val authors = JSONArray()
+                for (pk in missing.take(50)) authors.put(pk)
+                val filter = JSONObject().put("kinds", JSONArray().put(0)).put("authors", authors).put("limit", authors.length())
+                val evs = relayClient.query(NostrStore.PROFILE_RELAYS, listOf(filter), timeoutMs)
+                for (ev in evs) if (ev.optInt("kind", 0) == 0) nostrStore.upsertProfile(ev)
+            } catch (_: Exception) {
+            }
+        }
+        val profiles = nostrStore.getProfiles(clean)
+        for (pk in clean) {
+            val p = profiles[pk]
+            if (p != null) {
+                val label = p.label
+                if (label.isNotBlank()) labels[pk] = label
+                val npub = try {
+                    Bech32.npubFromHex(pk)
+                } catch (_: Exception) {
+                    ""
+                }
+                historyStore.upsertContactNostr(
+                    pk, npub = npub, displayName = p.displayName, name = p.name,
+                    pictureUrl = p.picture, nip05 = p.nip05, about = p.about, source = "nostr",
+                )
+            } else if (pk !in labels) {
+                labels[pk] = profileLabels[pk] ?: shortNpubFor(pk)
+            }
+        }
+        return labels
+    }
+
+    private fun feedNoteFromEvent(ev: JSONObject): FeedNote? {
+        if (ev.optInt("kind", 0) != 1) return null
+        val id = ev.optString("id", "")
+        val pub = ev.optString("pubkey", "").lowercase()
+        val content = ev.optString("content", "").trim()
+        if (id.isEmpty() || pub.length != 64 || content.isEmpty()) return null
+        val npub = try {
+            Bech32.npubFromHex(pub)
+        } catch (_: Exception) {
+            ""
+        }
+        return FeedNote(id, pub, npub, content, ev.optLong("created_at", 0))
+    }
+
+    /** Ouvre pb://feed : affiche le cache local puis rafraîchit depuis les relais. */
+    fun openFeed() {
+        scope.launch {
+            val cached = withContext(Dispatchers.IO) { nostrStore.listCachedFeed(60) }
+            val cachedNotes = cached.mapNotNull { feedNoteFromEvent(it) }.map {
+                it.copy(authorName = profileLabels[it.pubkey] ?: it.npub.take(12) + "…")
+            }
+            feedNotes.clear()
+            feedNotes.addAll(cachedNotes)
+            refreshFeed(manual = false)
+        }
+    }
+
+    fun refreshFeed(manual: Boolean = true) {
+        if (feedLoading) return
+        feedLoading = true
+        feedStatus = "Connexion aux relais…"
+        scope.launch {
+            try {
+                val (notes, labels) = withContext(Dispatchers.IO) {
+                    val filter = JSONObject()
+                        .put("kinds", JSONArray().put(1))
+                        .put("limit", 60)
+                    val events = relayClient.query(nostrStore.enabledRelays(), listOf(filter), 9000)
+                    val valid = events.filter { it.optInt("kind", 0) == 1 }
+                    nostrStore.cacheFeedEvents(valid)
+                    val parsed = valid.mapNotNull { feedNoteFromEvent(it) }
+                        .distinctBy { it.id }
+                        .sortedByDescending { it.createdAt }
+                    val labels = ensureProfiles(parsed.map { it.pubkey }.distinct().take(40))
+                    parsed to labels
+                }
+                profileLabels.putAll(labels)
+                if (notes.isNotEmpty()) {
+                    feedNotes.clear()
+                    feedNotes.addAll(notes.map {
+                        it.copy(authorName = labels[it.pubkey] ?: labelFor(it.pubkey))
+                    })
+                }
+                feedStatus = when {
+                    notes.isNotEmpty() -> "${notes.size} note(s) reçue(s)"
+                    feedNotes.isEmpty() -> "Aucune note reçue des relais (réessayez plus tard)."
+                    else -> "Relais injoignables — affichage du cache local."
+                }
+            } catch (e: Exception) {
+                feedStatus = "Relais injoignables : ${e.message ?: "erreur réseau"}"
+            } finally {
+                feedLoading = false
+            }
+            if (manual && feedStatus?.contains("Relais injoignables") == true) toast(feedStatus!!)
+        }
+    }
+
+    /** Publie une note publique kind 1 avec le profil actif. Renvoie true si la publication est lancée. */
+    fun publishNote(content: String): Boolean {
+        val text = content.trim()
+        if (text.isEmpty()) return false
+        if (text.length > 5000) {
+            toast("Note trop longue (5000 caractères max)")
+            return false
+        }
+        val ident = activeIdentityOrNull() ?: run {
+            toast("Mode anonyme : choisissez un profil pour publier")
+            return false
+        }
+        val priv = identityStore.privateKeyHex(ident.id) ?: run {
+            toast("Clé privée indisponible (lecture seule)")
+            return false
+        }
+        if (feedPublishing) return false
+        feedPublishing = true
+        scope.launch {
+            try {
+                val evMap = LinkedHashMap<String, Any?>()
+                evMap["content"] = text
+                evMap["tags"] = emptyList<List<String>>()
+                evMap["kind"] = 1
+                evMap["created_at"] = System.currentTimeMillis() / 1000
+                val signed = NostrCrypto.signEvent(evMap, priv, ident.pubkeyHex)
+                val event = NostrEvents.toJson(signed)
+                val results = withContext(Dispatchers.IO) {
+                    relayClient.publish(nostrStore.enabledRelays(), event, 9000)
+                }
+                val ok = results.count { it.ok }
+                if (ok > 0) {
+                    withContext(Dispatchers.IO) { nostrStore.cacheFeedEvents(listOf(event)) }
+                    profileLabels[ident.pubkeyHex] = ident.label
+                    val note = feedNoteFromEvent(event)
+                    if (note != null) feedNotes.add(0, note.copy(authorName = ident.label))
+                    feedStatus = "Note publiée sur $ok/${results.size} relais"
+                    toast("Note publiée")
+                } else {
+                    val reason = results.firstOrNull { !it.ok }?.reason.orEmpty()
+                    feedStatus = "Publication refusée par les relais" + if (reason.isNotEmpty()) " : $reason" else ""
+                    toast("Publication impossible")
+                }
+            } catch (e: Exception) {
+                feedStatus = "Publication impossible : ${e.message ?: "erreur"}"
+                toast("Publication impossible")
+            } finally {
+                feedPublishing = false
+            }
+        }
+        return true
+    }
+
+    // ---- contacts ----
+
+    fun loadContacts() {
+        scope.launch {
+            val list = withContext(Dispatchers.IO) { historyStore.listContacts(onlyReal = true) }
+            contacts.clear()
+            contacts.addAll(list)
+        }
+    }
+
+    fun addContact(name: String, value: String, notes: String = ""): Boolean {
+        val pk = try {
+            Bech32.pubhexFromAny(value)
+        } catch (_: Exception) {
+            toast("Clé invalide (npub, nprofile ou hex attendu)")
+            return false
+        }
+        val npub = try {
+            Bech32.npubFromHex(pk)
+        } catch (_: Exception) {
+            ""
+        }
+        val ok = historyStore.addContact(name, pk, npub, notes)
+        if (ok) {
+            loadContacts()
+            toast("Contact ajouté")
+        } else {
+            toast("Ajout impossible")
+        }
+        return ok
+    }
+
+    fun deleteContact(pubkey: String) {
+        historyStore.deleteContact(pubkey)
+        loadContacts()
+        toast("Contact supprimé")
+    }
+
+    // ---- messages privés (NIP-17 / NIP-44, repli NIP-04) ----
+
+    fun loadDmPeers() {
+        scope.launch {
+            val peers = withContext(Dispatchers.IO) { nostrStore.listDmPeers() }
+            dmPeers.clear()
+            dmPeers.addAll(peers)
+        }
+    }
+
+    fun openDmWith(pubkey: String) {
+        val pk = try {
+            Bech32.pubhexFromAny(pubkey)
+        } catch (_: Exception) {
+            toast("Destinataire invalide")
+            return
+        }
+        dmSelectedPeer = pk
+        openInternal(activeTabId, "pb://dm")
+        loadDmMessages(pk)
+    }
+
+    fun selectDmPeer(peer: String?) {
+        dmSelectedPeer = peer
+        dmMessages.clear()
+        if (peer != null) loadDmMessages(peer)
+    }
+
+    private fun loadDmMessages(peer: String) {
+        scope.launch {
+            val msgs = withContext(Dispatchers.IO) { nostrStore.listDms(peer) }
+            if (dmSelectedPeer == peer) {
+                dmMessages.clear()
+                dmMessages.addAll(msgs)
+            }
+        }
+    }
+
+    fun syncDms() {
+        if (dmLoading) return
+        val ident = activeIdentityOrNull()
+        if (ident == null) {
+            dmStatus = "Mode anonyme : choisissez un profil pour synchroniser vos messages."
+            return
+        }
+        val priv = identityStore.privateKeyHex(ident.id)
+        if (priv == null) {
+            dmStatus = "Clé privée indisponible pour ce profil (lecture seule)."
+            return
+        }
+        dmLoading = true
+        dmStatus = "Synchronisation…"
+        scope.launch {
+            try {
+                val (status, labels, peers) = withContext(Dispatchers.IO) { syncDmsBlocking(ident, priv) }
+                profileLabels.putAll(labels)
+                dmStatus = status
+                dmPeers.clear()
+                dmPeers.addAll(peers)
+                dmSelectedPeer?.let { p ->
+                    val msgs = withContext(Dispatchers.IO) { nostrStore.listDms(p) }
+                    if (dmSelectedPeer == p) {
+                        dmMessages.clear()
+                        dmMessages.addAll(msgs)
+                    }
+                }
+            } catch (e: Exception) {
+                dmStatus = "Synchronisation impossible : ${e.message ?: "erreur réseau"}"
+            } finally {
+                dmLoading = false
+            }
+        }
+    }
+
+    private data class SyncDmResult(
+        val status: String,
+        val labels: Map<String, String>,
+        val peers: List<DmPeer>,
+    )
+
+    private suspend fun syncDmsBlocking(ident: NostrIdentity, priv: String): SyncDmResult {
+        val myPub = ident.pubkeyHex
+        val filters = listOf(
+            JSONObject().put("kinds", JSONArray().put(4)).put("#p", JSONArray().put(myPub)).put("limit", 100),
+            JSONObject().put("kinds", JSONArray().put(4)).put("authors", JSONArray().put(myPub)).put("limit", 100),
+            JSONObject().put("kinds", JSONArray().put(1059)).put("#p", JSONArray().put(myPub)).put("limit", 100),
+        )
+        val events = relayClient.query(nostrStore.enabledRelays(), filters, 10000)
+        var stored = 0
+        val peersSeen = LinkedHashSet<String>()
+        for (ev in events) {
+            try {
+                when (ev.optInt("kind", 0)) {
+                    4 -> {
+                        val sender = ev.optString("pubkey", "").lowercase()
+                        val pTags = NostrEvents.pTags(ev)
+                        val peer = if (sender == myPub) (pTags.firstOrNull() ?: "") else sender
+                        if (peer.length != 64) continue
+                        val plain = if (sender == myPub) {
+                            NostrCrypto.nip04Decrypt(priv, peer, ev.optString("content", ""))
+                        } else {
+                            NostrCrypto.nip04Decrypt(priv, sender, ev.optString("content", ""))
+                        }
+                        val direction = if (sender == myPub) "out" else "in"
+                        if (nostrStore.cacheDm(ev.optString("id"), sender, peer, direction, ev.optLong("created_at", 0), plain, 4, true)) {
+                            stored++
+                        }
+                        peersSeen.add(peer)
+                    }
+                    1059 -> {
+                        val un = try {
+                            Nip17.unwrap(ev, priv, myPub)
+                        } catch (_: Exception) {
+                            continue
+                        }
+                        if (un.peer.length != 64) continue
+                        val direction = if (un.sender == myPub) "out" else "in"
+                        val id = un.wrapId.ifEmpty { ev.optString("id") }
+                        if (nostrStore.cacheDm(id, un.sender, un.peer, direction, un.createdAt, un.content, un.kind, true)) {
+                            stored++
+                        }
+                        peersSeen.add(un.peer)
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
+        val labels = ensureProfiles(peersSeen, 6000)
+        for (peer in peersSeen) {
+            val npub = try {
+                Bech32.npubFromHex(peer)
+            } catch (_: Exception) {
+                ""
+            }
+            historyStore.upsertContactNostr(peer, npub = npub, source = "dm")
+        }
+        val peers = nostrStore.listDmPeers()
+        return SyncDmResult(
+            status = "${events.size} événement(s) reçu(s), $stored nouveau(x) message(s)",
+            labels = labels,
+            peers = peers,
+        )
+    }
+
+    /** Envoie un message privé (NIP-17 par défaut, repli NIP-04). Renvoie true si l'envoi est lancé. */
+    fun sendDm(peerInput: String, text: String): Boolean {
+        val msg = text.trim()
+        if (msg.isEmpty()) return false
+        if (msg.length > 4000) {
+            toast("Message trop long (4000 caractères max)")
+            return false
+        }
+        val peerPub = try {
+            Bech32.pubhexFromAny(peerInput)
+        } catch (_: Exception) {
+            toast("Destinataire invalide (npub, nprofile ou clé hex)")
+            return false
+        }
+        val ident = activeIdentityOrNull() ?: run {
+            toast("Mode anonyme : choisissez un profil pour envoyer")
+            return false
+        }
+        val priv = identityStore.privateKeyHex(ident.id) ?: run {
+            toast("Clé privée indisponible (lecture seule)")
+            return false
+        }
+        if (dmSending) return false
+        dmSending = true
+        dmStatus = "Envoi…"
+        scope.launch {
+            try {
+                val (status, ok, labels) = withContext(Dispatchers.IO) { sendDmBlocking(ident, priv, peerPub, msg) }
+                profileLabels.putAll(labels)
+                dmStatus = status
+                if (ok) {
+                    dmSelectedPeer = peerPub
+                    dmPeers.clear()
+                    dmPeers.addAll(withContext(Dispatchers.IO) { nostrStore.listDmPeers() })
+                    val msgs = withContext(Dispatchers.IO) { nostrStore.listDms(peerPub) }
+                    dmMessages.clear()
+                    dmMessages.addAll(msgs)
+                    toast("Message envoyé")
+                } else {
+                    toast("Envoi impossible")
+                }
+            } catch (e: Exception) {
+                dmStatus = "Envoi impossible : ${e.message ?: "erreur"}"
+                toast("Envoi impossible")
+            } finally {
+                dmSending = false
+            }
+        }
+        return true
+    }
+
+    private data class SendDmResult(val status: String, val ok: Boolean, val labels: Map<String, String>)
+
+    private suspend fun sendDmBlocking(
+        ident: NostrIdentity,
+        priv: String,
+        peerPub: String,
+        text: String,
+    ): SendDmResult {
+        val myPub = ident.pubkeyHex
+        val relays = nostrStore.enabledRelays()
+        var mode = "NIP-17"
+        var event: JSONObject? = null
+        var results: List<NostrRelayClient.PublishResult> = emptyList()
+        try {
+            val wrap = Nip17.buildDm(priv, myPub, peerPub, text)
+            val ev = NostrEvents.toJson(wrap)
+            results = relayClient.publish(relays, ev, 9000)
+            event = ev
+            try {
+                val copy = NostrEvents.toJson(Nip17.buildDmForSenderCopy(priv, myPub, peerPub, text))
+                relayClient.publish(relays, copy, 6000)
+            } catch (_: Exception) {
+            }
+        } catch (_: Exception) {
+            mode = "NIP-04"
+            try {
+                val content = NostrCrypto.nip04Encrypt(priv, peerPub, text)
+                val map = LinkedHashMap<String, Any?>()
+                map["content"] = content
+                map["tags"] = listOf(listOf("p", peerPub))
+                map["kind"] = 4
+                map["created_at"] = System.currentTimeMillis() / 1000
+                val signed = NostrCrypto.signEvent(map, priv, myPub)
+                val ev = NostrEvents.toJson(signed)
+                results = relayClient.publish(relays, ev, 9000)
+                event = ev
+            } catch (e: Exception) {
+                return SendDmResult("Envoi impossible : ${e.message ?: "erreur"}", false, emptyMap())
+            }
+        }
+        val ok = results.any { it.ok }
+        val nowSec = System.currentTimeMillis() / 1000
+        val ev = event
+        if (ev != null) {
+            nostrStore.cacheDm(
+                ev.optString("id"), myPub, peerPub, "out", nowSec, text, ev.optInt("kind", 0), ok,
+            )
+            val npub = try {
+                Bech32.npubFromHex(peerPub)
+            } catch (_: Exception) {
+                ""
+            }
+            historyStore.upsertContactNostr(peerPub, npub = npub, source = "dm")
+        }
+        val okCount = results.count { it.ok }
+        val status = if (ok) {
+            "Envoyé ($mode) sur $okCount/${results.size} relais"
+        } else {
+            "Envoi refusé par les relais" + (results.firstOrNull { !it.ok }?.reason?.takeIf { it.isNotEmpty() }?.let { " : $it" } ?: "")
+        }
+        return SendDmResult(status, ok, emptyMap())
     }
 
     // ------------------------------------------------------- thèmes / favores

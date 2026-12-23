@@ -1,11 +1,20 @@
 # ProAppli Private Browser — Android (com.proappli.browser)
 
-Version Android **0.2.0** du navigateur libre et local-first de ProAppli.
-Application Kotlin/Compose avec **Android System WebView** (Chromium), **Nostr (NIP-07)** et **zaps Lightning**.
+Version Android **0.3.0** du navigateur libre et local-first de ProAppli.
+Application Kotlin/Compose avec **Android System WebView** (Chromium), **Nostr (NIP-07, relais, fil, messages privés, contacts)** et **zaps Lightning**.
 
 - Paquet : `com.proappli.browser` — libellé : « Private Browser »
 - Licence : GPL-3.0-or-later (voir LICENSE ; la partie serveur `proappli.com` est AGPL-3.0-or-later)
 - Signature release : clé officielle Proappli (`~/.android/proappli-release.keystore`), même certificat que Talk.
+
+## Nouveautés 0.3.0
+
+- **Couche relais Nostr** (`NostrRelayClient`, OkHttp WebSocket) : requêtes `REQ` jusqu'à `EOSE` avec délai maximal et publication `EVENT` jusqu'à `OK`, sur les relais par défaut (relay.damus.io, nos.lol, relay.nostr.band) stockés dans `profiles/default/nostr.db` (`_nostr_relays`), comme sur le bureau. Connexions uniquement sur action explicite.
+- **`pb://feed`** : fil public (notes kind 1) lu sur les relais, cache local `_nostr_events`, profils kind 0 (`_nostr_profiles`) pour les noms, publication d'une note avec le profil actif (mode anonyme = lecture seule).
+- **`pb://dm`** : messages privés **NIP-17** (NIP-44 + NIP-59 gift wraps kind 1059, sceau kind 13, rumor kind 14) par défaut, repli **NIP-04** avec les anciens clients ; synchronisation à la demande, cache `_nostr_dms` (même schéma que le bureau), conversations et envoi.
+- **`pb://contacts`** : carnet local dans `browser.db` (`_contacts`, même schéma que le bureau) ; ajout manuel (npub/nprofile/hex), suppression, bouton « Écrire » vers `pb://dm`, association automatique des profils et correspondants aux contacts.
+- Nouvelle dépendance : OkHttp 4.12.0 (WebSocket) ; crypto NIP-44/NIP-17 en Kotlin pur (ChaCha20, HKDF, HMAC-SHA256), testée avec les vecteurs du bureau.
+- Pages bilingues mises à jour, raccourcis sur l'accueil (Fil public, Messages privés, Contacts, Zaps) et menu ⋮.
 
 ## Nouveautés 0.2.0
 

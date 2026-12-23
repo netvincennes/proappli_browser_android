@@ -142,7 +142,8 @@ object NostrCrypto {
 
     // ---- NIP-04 ----
 
-    private fun sharedSecretX(privHex: String, pubHex: String): ByteArray {
+    /** Coordonnée x (32 octets) du point partagé ECDH secp256k1 (x-only lift_x, y pair). */
+    fun sharedSecretX(privHex: String, pubHex: String): ByteArray {
         val pub = liftX(hexToBytes(pubHex)) ?: throw IllegalArgumentException("clé publique invalide")
         val d = int(hexToBytes(privHex))
         if (d <= BigInteger.ZERO || d >= N) throw IllegalArgumentException("clé privée invalide")

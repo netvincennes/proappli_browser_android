@@ -102,6 +102,9 @@ fun BrowserApp(controller: BrowserController) {
                     InternalPage.HOME -> HomeScreen(controller)
                     InternalPage.PLAY -> PlayScreen(controller)
                     InternalPage.ZAPS -> ZapsScreen(controller)
+                    InternalPage.FEED -> FeedScreen(controller)
+                    InternalPage.DM -> DmScreen(controller)
+                    InternalPage.CONTACTS -> ContactsScreen(controller)
                     InternalPage.UPDATE -> UpdateScreen(controller)
                     InternalPage.DNS -> DnsScreen(controller)
                     InternalPage.ABOUT -> AboutScreen(controller)
@@ -345,6 +348,18 @@ private fun AddressBar(controller: BrowserController, active: TabState?) {
                 DropdownMenuItem(
                     text = { Text("Zaps (pb://zaps)") },
                     onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://zaps") },
+                )
+                DropdownMenuItem(
+                    text = { Text("Fil public (pb://feed)") },
+                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://feed") },
+                )
+                DropdownMenuItem(
+                    text = { Text("Messages privés (pb://dm)") },
+                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://dm") },
+                )
+                DropdownMenuItem(
+                    text = { Text("Contacts (pb://contacts)") },
+                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://contacts") },
                 )
                 DropdownMenuItem(
                     text = { Text("Favoris") },
