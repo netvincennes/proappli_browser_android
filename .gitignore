@@ -15,3 +15,5 @@
 !gradle.properties
 
 dist/
+
+!gradle/wrapper/gradle-wrapper.properties
