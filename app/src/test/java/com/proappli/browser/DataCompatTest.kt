@@ -83,6 +83,41 @@ class DataCompatTest {
     }
 
     @Test
+    fun bookmarksUpdateMoveAndImportExport() {
+        val tmp = File.createTempFile("bookmarks2", ".json")
+        tmp.delete()
+        val store = BookmarksStore(tmp)
+        var list = store.add(emptyList(), "Un", "https://un.test/", "Travail")
+        list = store.add(list, "Deux", "https://deux.test/")
+        list = store.add(list, "Trois", "https://trois.test/")
+        list = store.update(list, "https://deux.test/", "Deux modifié", "https://deux2.test/", "Perso")
+        assertEquals("Deux modifié", list.first { it.url == "https://deux2.test/" }.title)
+        assertEquals("Perso", list.first { it.url == "https://deux2.test/" }.folder)
+        // move : +1 descend l'élément dans la liste
+        val before = list.indexOfFirst { it.url == "https://trois.test/" }
+        list = store.move(list, "https://trois.test/", +1)
+        assertEquals(before + 1, list.indexOfFirst { it.url == "https://trois.test/" })
+        // export → import dans une base vide
+        val exported = store.exportJson(list)
+        val tmp2 = File.createTempFile("bookmarks3", ".json")
+        tmp2.delete()
+        val store2 = BookmarksStore(tmp2)
+        val (imported, count) = store2.importJson(emptyList(), exported)
+        assertEquals(3, count)
+        assertEquals(list.map { it.url }, imported.map { it.url })
+        // import en double : mise à jour sans doublon
+        val (again, count2) = store2.importJson(imported, exported)
+        assertEquals(3, count2)
+        assertEquals(3, again.size)
+        // JSON invalide : rien d'importé
+        val (same, bad) = store2.importJson(again, "pas du json")
+        assertEquals(0, bad)
+        assertEquals(3, same.size)
+        tmp.delete()
+        tmp2.delete()
+    }
+
+    @Test
     fun settingsRoundTripAndPreservesUnknownKeys() {
         val tmp = File.createTempFile("settings", ".json")
         tmp.writeText(

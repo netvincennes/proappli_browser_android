@@ -15,6 +15,8 @@ import java.io.File
 class AppPaths(context: Context) {
     val baseDir: File = context.filesDir
     val profileDir: File = File(baseDir, "profiles/default").apply { mkdirs() }
+    val dataDir: File = File(baseDir, "data").apply { mkdirs() }
+    val listsDir: File = File(dataDir, "lists").apply { mkdirs() }
     val settingsFile: File get() = File(profileDir, "settings.json")
     val bookmarksFile: File get() = File(profileDir, "bookmarks.json")
     val identitiesFile: File get() = File(profileDir, "identities.json")

@@ -1,7 +1,12 @@
 package com.proappli.browser.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,6 +43,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.proappli.browser.browser.BrowserController
 import com.proappli.browser.data.SEARCH_ENGINES
+import com.proappli.browser.data.ThemeCatalog
 import com.proappli.browser.nostr.NostrIdentity
 
 // ---------------------------------------------------------------------- Accueil
@@ -176,39 +184,109 @@ fun HomeScreen(controller: BrowserController) {
 
 @Composable
 fun AboutScreen(controller: BrowserController) {
+    val lang = aboutLang(controller.activeTab()?.url)
+    val fr = lang == "fr"
     Column(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Text("À propos de Private Browser", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
         Text(
-            "ProAppli Private Browser — version Android 0.1.1.\n\n" +
-                "Navigateur web libre orienté vie privée : pas de compte, pas de télémétrie, " +
-                "données stockées localement dans le profil de l'application.\n\n" +
-                "Formats de fichiers, adresses pb:// et moteur de recherche sont partagés avec " +
-                "les versions Linux et Windows. Moteur de rendu : Android System WebView (Chromium).",
-            style = MaterialTheme.typography.bodyMedium,
+            if (fr) "À propos de Private Browser" else "About Private Browser",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
         )
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (fr) Button(onClick = {}) { Text("Français") } else OutlinedButton(onClick = {
+                controller.openInternal(controller.activeTabId, "pb://about?lang=fr")
+            }) { Text("Français") }
+            if (!fr) Button(onClick = {}) { Text("English") } else OutlinedButton(onClick = {
+                controller.openInternal(controller.activeTabId, "pb://about?lang=en")
+            }) { Text("English") }
+        }
         Spacer(Modifier.height(12.dp))
-        Text("Nostr (NIP-07)", style = MaterialTheme.typography.titleMedium)
+        if (fr) {
+            Text(
+                "ProAppli Private Browser — version Android ${controller.currentVersionName()}.\n\n" +
+                    "Navigateur web libre (GPL-3.0-or-later) orienté vie privée : pas de compte obligatoire " +
+                    "(mode anonyme possible), pas de télémétrie, données stockées localement dans le profil " +
+                    "de l'application.\n\n" +
+                    "Formats de fichiers, adresses pb://, identités Nostr (NIP-19/NIP-04/NIP-07), favoris " +
+                    "et réglages sont partagés avec les versions Linux et Windows. Moteur de rendu : " +
+                    "Android System WebView (Chromium), avec blocage des publicités et pisteurs.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(12.dp))
+            Text("Nostr (NIP-07) et Zaps", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Les clés Nostr restent sur l'appareil, chiffrées par Android Keystore. Les sites demandent " +
+                    "votre accord pour connaître votre clé publique ou signer un événement ; en mode anonyme, " +
+                    "aucune clé n'est exposée. Les zaps Lightning passent par votre propre portefeuille.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Spacer(Modifier.height(12.dp))
+            Text("Vie privée : connexions réseau", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Aucune télémétrie. En dehors des sites visités, l'application contacte uniquement : la source " +
+                    "des listes de blocage (à la demande), les services Lightning (zaps), et proappli.com pour " +
+                    "vérifier les mises à jour (au plus une fois par jour, désactivable).",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        } else {
+            Text(
+                "ProAppli Private Browser — Android version ${controller.currentVersionName()}.\n\n" +
+                    "Free, privacy-first web browser (GPL-3.0-or-later): no mandatory account (anonymous mode " +
+                    "available), no telemetry, data stored locally in the app profile.\n\n" +
+                    "File formats, pb:// pages, Nostr identities (NIP-19/NIP-04/NIP-07), bookmarks and settings " +
+                    "are shared with the Linux and Windows versions. Rendering engine: Android System WebView " +
+                    "(Chromium), with ad and tracker blocking.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(12.dp))
+            Text("Nostr (NIP-07) and Zaps", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Nostr private keys stay on the device, encrypted with Android Keystore. Websites ask for your " +
+                    "permission before reading your public key or signing an event; in anonymous mode no key is " +
+                    "exposed. Lightning zaps are paid with your own wallet.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Spacer(Modifier.height(12.dp))
+            Text("Privacy: network connections", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "No telemetry. Besides the websites you visit, the app only contacts: blocklist sources (on " +
+                    "demand), Lightning services (zaps), and proappli.com to check for updates (at most once a " +
+                    "day, can be disabled).",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
         Text(
-            "Les clés Nostr restent sur l'appareil, chiffrées par Android Keystore. " +
-                "Les sites demandent votre accord pour connaître votre clé publique ou signer un événement.",
+            if (fr) "Licence : GPL-3.0-or-later (AGPL-3.0-or-later pour la partie serveur proappli.com)."
+            else "License: GPL-3.0-or-later (AGPL-3.0-or-later for the proappli.com server part).",
             style = MaterialTheme.typography.bodySmall,
         )
         Spacer(Modifier.height(12.dp))
-        Text("Licence : GPL-3.0-or-later (AGPL-3.0-or-later pour la partie serveur proappli.com).", style = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(12.dp))
+        Button(onClick = { controller.openFeedback() }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (fr) "Signaler un bug / une idée" else "Report a bug / share an idea")
+        }
+        Spacer(Modifier.height(8.dp))
         OutlinedButton(
             onClick = { controller.navigate(controller.activeTabId, "https://proappli.com/") },
             modifier = Modifier.fillMaxWidth(),
         ) { Text("proappli.com") }
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) { Text("Retour à l'accueil") }
+        OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (fr) "Retour à l'accueil" else "Back to home")
+        }
     }
+}
+
+private fun aboutLang(url: String?): String {
+    val query = url?.substringAfter('?', "") ?: ""
+    val value = query.split('&').firstOrNull { it.startsWith("lang=") }?.substringAfter('=')?.lowercase()
+    return if (value == "en") "en" else "fr"
 }
 
 @Composable
@@ -229,8 +307,35 @@ fun UnavailableScreen(controller: BrowserController, uri: String) {
 
 @Composable
 fun BookmarksScreen(controller: BrowserController) {
+    val context = LocalContext.current
     var title by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
+    var folder by remember { mutableStateOf("") }
+    var editingUrl by remember { mutableStateOf<String?>(null) }
+
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.use {
+                    it.write(controller.exportBookmarksJson().toByteArray(Charsets.UTF_8))
+                }
+                controller.toast("Favoris exportés")
+            } catch (_: Exception) {
+                controller.toast("Export impossible")
+            }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                val text = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                controller.importBookmarksJson(text)
+            } catch (_: Exception) {
+                controller.toast("Lecture du fichier impossible")
+            }
+        }
+    }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -238,21 +343,76 @@ fun BookmarksScreen(controller: BrowserController) {
             .padding(16.dp)
     ) {
         Text("Favoris", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = { exportLauncher.launch("bookmarks.json") },
+                modifier = Modifier.weight(1f),
+            ) { Text("Exporter (JSON)") }
+            OutlinedButton(
+                onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "text/*")) },
+                modifier = Modifier.weight(1f),
+            ) { Text("Importer (JSON)") }
+        }
         Spacer(Modifier.height(8.dp))
         if (controller.bookmarks.isEmpty()) {
             Text("Aucun favori enregistré.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            controller.bookmarks.forEach { b ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .clickable { controller.navigate(controller.activeTabId, b.url) }
-                    ) {
-                        Text(b.title, maxLines = 1)
-                        Text(b.url, maxLines = 1, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            controller.bookmarks.forEachIndexed { idx, b ->
+                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    if (editingUrl == b.url) {
+                        var eTitle by remember(b.url) { mutableStateOf(b.title) }
+                        var eUrl by remember(b.url) { mutableStateOf(b.url) }
+                        var eFolder by remember(b.url) { mutableStateOf(b.folder) }
+                        OutlinedTextField(
+                            value = eTitle, onValueChange = { eTitle = it },
+                            label = { Text("Titre") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        )
+                        OutlinedTextField(
+                            value = eUrl, onValueChange = { eUrl = it },
+                            label = { Text("Adresse") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        )
+                        OutlinedTextField(
+                            value = eFolder, onValueChange = { eFolder = it },
+                            label = { Text("Dossier (facultatif)") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        )
+                        Row {
+                            TextButton(onClick = {
+                                if (eUrl.isNotBlank()) {
+                                    controller.updateBookmark(b.url, eTitle, eUrl, eFolder)
+                                    editingUrl = null
+                                }
+                            }) { Text("Enregistrer") }
+                            TextButton(onClick = { editingUrl = null }) { Text("Annuler") }
+                        }
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(
+                                Modifier
+                                    .weight(1f)
+                                    .clickable { controller.navigate(controller.activeTabId, b.url) }
+                            ) {
+                                Text(b.title, maxLines = 1)
+                                Text(b.url, maxLines = 1, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (b.folder.isNotBlank()) {
+                                    Text("📁 ${b.folder}", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                            TextButton(onClick = { editingUrl = b.url }) { Text("Modifier") }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(enabled = idx > 0, onClick = { controller.moveBookmark(b.url, -1) }) { Text("↑ Monter") }
+                            TextButton(
+                                enabled = idx < controller.bookmarks.size - 1,
+                                onClick = { controller.moveBookmark(b.url, +1) },
+                            ) { Text("↓ Descendre") }
+                            Spacer(Modifier.weight(1f))
+                            TextButton(onClick = {
+                                controller.removeBookmark(b.url)
+                                if (editingUrl == b.url) editingUrl = null
+                            }) { Text("Retirer") }
+                        }
                     }
-                    TextButton(onClick = { controller.removeBookmark(b.url) }) { Text("Retirer") }
                 }
                 HorizontalDivider()
             }
@@ -260,24 +420,22 @@ fun BookmarksScreen(controller: BrowserController) {
         Spacer(Modifier.height(16.dp))
         Text("Ajouter un favori", style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(
-            value = title,
-            onValueChange = { title = it },
-            label = { Text("Titre") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
+            value = title, onValueChange = { title = it },
+            label = { Text("Titre") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
         )
         OutlinedTextField(
-            value = url,
-            onValueChange = { url = it },
-            label = { Text("Adresse (https://…)") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
+            value = url, onValueChange = { url = it },
+            label = { Text("Adresse (https://…)") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+        )
+        OutlinedTextField(
+            value = folder, onValueChange = { folder = it },
+            label = { Text("Dossier (facultatif)") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
         )
         Spacer(Modifier.height(4.dp))
         Button(onClick = {
             if (url.isNotBlank()) {
-                controller.addBookmark(title, url)
-                title = ""; url = ""
+                controller.addBookmark(title, url, folder)
+                title = ""; url = ""; folder = ""
             }
         }) { Text("Ajouter") }
         Spacer(Modifier.height(16.dp))
@@ -341,6 +499,12 @@ fun HistoryScreen(controller: BrowserController) {
 @Composable
 fun SettingsScreen(controller: BrowserController) {
     val s = controller.settings
+    val context = LocalContext.current
+    val themes = remember { ThemeCatalog.load(context) }
+    // Lu pour recomposer après une mise à jour des listes ou un changement de réglage.
+    val blockListRefresh = controller.blockListRefresh
+    val listInfos = remember(s.enabled_blocklists, blockListRefresh) { controller.blockListInfos() }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -349,14 +513,15 @@ fun SettingsScreen(controller: BrowserController) {
     ) {
         Text("Paramètres", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
+
         Text("Protection", style = MaterialTheme.typography.titleMedium)
         ProtectionOption(controller, "standard", "Standard", "Blocage des publicités et pisteurs, nettoyage des paramètres de suivi.")
         ProtectionOption(controller, "strict", "Strict", "Comme Standard + passage forcé en HTTPS des adresses saisies ou suivies.")
         ProtectionOption(controller, "off", "Désactivé", "Aucun blocage ni nettoyage d'URL.")
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         SwitchRow(
             "Bloquer publicités et traqueurs",
-            "Liste intégrée + vos listes noire et blanche (mêmes formats que le bureau).",
+            "Listes activées ci-dessous + vos listes noire et blanche.",
             s.adblock_enabled,
         ) { controller.updateSettings(s.copy(adblock_enabled = it)) }
         SwitchRow(
@@ -364,6 +529,14 @@ fun SettingsScreen(controller: BrowserController) {
             "Cookies, cache et stockage local supprimés quand l'application se termine.",
             s.clean_on_exit,
         ) { controller.updateSettings(s.copy(clean_on_exit = it)) }
+
+        Spacer(Modifier.height(12.dp))
+        Text("Thème", style = MaterialTheme.typography.titleMedium)
+        ThemeOption(controller, "auto", "Système (clair / sombre)", null)
+        themes.forEach { theme ->
+            ThemeOption(controller, theme.id, theme.name, theme.accent)
+        }
+
         Spacer(Modifier.height(12.dp))
         Text("Moteur de recherche", style = MaterialTheme.typography.titleMedium)
         SEARCH_ENGINES.forEach { (name, url) ->
@@ -371,15 +544,48 @@ fun SettingsScreen(controller: BrowserController) {
                 Modifier
                     .fillMaxWidth()
                     .clickable { controller.updateSettings(s.copy(search_name = name, search_url = url)) }
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RadioButton(selected = s.search_name == name, onClick = null)
                 Text(name)
             }
         }
+
         Spacer(Modifier.height(12.dp))
         Text("Listes de blocage", style = MaterialTheme.typography.titleMedium)
+        listInfos.forEach { info ->
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(info.title)
+                    Text(
+                        info.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    val details = buildString {
+                        append("${info.count} domaines")
+                        if (info.updated != null) append(" · mis à jour le ${info.updated}")
+                        else if (info.builtin) append(" · intégrée")
+                    }
+                    Text(details, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = info.enabled, onCheckedChange = { controller.setBlockListEnabled(info.id, it) })
+            }
+            HorizontalDivider()
+        }
+        Spacer(Modifier.height(6.dp))
+        Button(
+            onClick = { controller.updateAllBlockLists() },
+            enabled = !controller.blockListUpdating,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(if (controller.blockListUpdating) "Mise à jour des listes…" else "Mettre à jour les listes téléchargeables")
+        }
+        Spacer(Modifier.height(8.dp))
         ListEditor(
             "Liste blanche (autorisés)", s.whitelist,
             onAdd = { controller.addListEntry(it, toBlacklist = false) },
@@ -390,10 +596,53 @@ fun SettingsScreen(controller: BrowserController) {
             onAdd = { controller.addListEntry(it, toBlacklist = true) },
             onRemove = { controller.removeListEntry(it, fromBlacklist = true) },
         )
+
         Spacer(Modifier.height(12.dp))
-        Text("Système", style = MaterialTheme.typography.titleMedium)
+        Text("Réseau et mises à jour", style = MaterialTheme.typography.titleMedium)
+        OutlinedButton(onClick = { controller.openInternal(controller.activeTabId, "pb://dns") }, modifier = Modifier.fillMaxWidth()) {
+            Text("DNS sécurisé (DNS privé Android)")
+        }
+        Spacer(Modifier.height(6.dp))
+        listOf(
+            "ask" to "Mises à jour : me demander",
+            "on" to "Mises à jour : vérifier automatiquement (1 fois/jour)",
+            "off" to "Mises à jour : désactivé",
+        ).forEach { (value, label) ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { controller.setUpdateCheckMode(value) }
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = s.update_check == value, onClick = null)
+                Text(label, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = { controller.checkForUpdates(force = true, userInitiated = true) },
+                enabled = !controller.updateChecking,
+                modifier = Modifier.weight(1f),
+            ) { Text(if (controller.updateChecking) "Vérification…" else "Vérifier") }
+            OutlinedButton(
+                onClick = { controller.openInternal(controller.activeTabId, "pb://update") },
+                modifier = Modifier.weight(1f),
+            ) { Text("Page mises à jour") }
+        }
+        controller.updateInfo?.let {
+            Spacer(Modifier.height(4.dp))
+            Text("Mise à jour disponible : ${it.version}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Text("Système et aide", style = MaterialTheme.typography.titleMedium)
         OutlinedButton(onClick = { controller.requestDefaultBrowser() }, modifier = Modifier.fillMaxWidth()) {
             Text("Définir Private Browser comme navigateur par défaut")
+        }
+        Spacer(Modifier.height(6.dp))
+        OutlinedButton(onClick = { controller.openFeedback() }, modifier = Modifier.fillMaxWidth()) {
+            Text("Signaler un bug / une idée (écrire à ProAppli)")
         }
         Spacer(Modifier.height(6.dp))
         OutlinedButton(onClick = { controller.clearBrowsingData() }, modifier = Modifier.fillMaxWidth()) {
@@ -401,7 +650,7 @@ fun SettingsScreen(controller: BrowserController) {
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            "Version 0.1.1 — paquet com.proappli.browser — GPL-3.0-or-later.",
+            "Version ${controller.currentVersionName()} — paquet com.proappli.browser — GPL-3.0-or-later.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -411,13 +660,43 @@ fun SettingsScreen(controller: BrowserController) {
 }
 
 @Composable
+private fun ThemeOption(controller: BrowserController, id: String, name: String, accentHex: String?) {
+    val selected = controller.settings.theme_id == id
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable { controller.selectTheme(id) }
+            .padding(vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        if (accentHex != null) {
+            Box(
+                Modifier
+                    .padding(end = 8.dp)
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(parseThemeColor(accentHex))
+            )
+        }
+        Text(name)
+    }
+}
+
+private fun parseThemeColor(hex: String): androidx.compose.ui.graphics.Color = try {
+    androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(hex.trim()))
+} catch (_: Exception) {
+    androidx.compose.ui.graphics.Color(0xFF1D4ED8)
+}
+
+@Composable
 private fun ProtectionOption(controller: BrowserController, value: String, title: String, desc: String) {
     val s = controller.settings
     Row(
         Modifier
             .fillMaxWidth()
             .clickable { controller.updateSettings(s.copy(protection_level = value)) }
-            .padding(vertical = 4.dp),
+            .padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RadioButton(selected = s.protection_level == value, onClick = null)

@@ -2,6 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- État du réseau : lecture du DNS privé Android actif (page pb://dns). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Installation des mises à jour signées de l'application (confirmation système). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Caméra : uniquement pour scanner un QR code Nostr (import de compte), jamais en arrière-plan. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature
@@ -23,6 +27,16 @@
         android:theme="@style/Theme.PrivateBrowser"
         android:usesCleartextTraffic="true">
 
+        <!-- Partage de l'APK de mise à jour avec l'installateur système. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|keyboard|keyboardHidden|screenLayout"

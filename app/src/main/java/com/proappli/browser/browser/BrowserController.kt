@@ -8,6 +8,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -15,6 +16,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import android.provider.Settings as AndroidSettings
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
@@ -37,18 +39,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.FileProvider
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.proappli.browser.AppPaths
+import com.proappli.browser.data.BLOCKLIST_CATALOG
 import com.proappli.browser.data.Blocker
 import com.proappli.browser.data.BlockDecision
+import com.proappli.browser.data.BlockListDef
+import com.proappli.browser.data.BlockListInfo
 import com.proappli.browser.data.Bookmark
 import com.proappli.browser.data.BookmarksStore
 import com.proappli.browser.data.BrowserSettings
 import com.proappli.browser.data.HistoryEntry
 import com.proappli.browser.data.HistoryStore
+import com.proappli.browser.data.PreparedZap
 import com.proappli.browser.data.Privacy
 import com.proappli.browser.data.SettingsStore
+import com.proappli.browser.data.UpdateException
+import com.proappli.browser.data.UpdateFileInfo
+import com.proappli.browser.data.UpdateInfo
+import com.proappli.browser.data.UpdateManifest
+import com.proappli.browser.data.Zaps
 import com.proappli.browser.nostr.Bech32
 import com.proappli.browser.nostr.IdentityStore
 import com.proappli.browser.nostr.Nip07Perms
@@ -60,16 +72,27 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.net.URLEncoder
+import java.security.MessageDigest
+import java.text.SimpleDateFormat
 import java.util.Collections
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.Executors
 
-enum class InternalPage { HOME, PLAY, ABOUT, BOOKMARKS, HISTORY, SETTINGS, NOSTR, UNAVAILABLE }
+enum class InternalPage { HOME, PLAY, ZAPS, UPDATE, DNS, ABOUT, BOOKMARKS, HISTORY, SETTINGS, NOSTR, UNAVAILABLE }
+
+data class PrivateDnsState(val supported: Boolean, val active: Boolean, val serverName: String?)
 
 data class TabState(
     val id: Long,
@@ -126,9 +149,56 @@ class BrowserController(val activity: Activity) {
     private var documentStartSupported = false
 
     private val builtinAds: List<String> = loadAssetList("lists/ads-trackers.txt")
+    private val listFilesDir: File get() = paths.listsDir
+    private val updateStateFile: File get() = File(paths.profileDir, "update_state.json")
 
     @Volatile
     private var blocker: Blocker = Blocker()
+
+    // ---- plein écran (HTML5 + mode immersif) ----
+    var htmlFullscreen by mutableStateOf(false)
+        private set
+    var immersive by mutableStateOf(false)
+        private set
+    private var customView: View? = null
+    private var customViewCallback: WebChromeClient.CustomViewCallback? = null
+    private var fullscreenContainer: FrameLayout? = null
+
+    // ---- mises à jour ----
+    var updateInfo by mutableStateOf<UpdateInfo?>(null)
+        private set
+    var updateChecking by mutableStateOf(false)
+        private set
+    var updateError by mutableStateOf<String?>(null)
+        private set
+    var updateAskVisible by mutableStateOf(false)
+        private set
+    var updateAvailableVisible by mutableStateOf(false)
+        private set
+    var updateDownloadProgress by mutableStateOf<Int?>(null)
+        private set
+    var lastUpdateCheckAt by mutableStateOf(0L)
+        private set
+    private var updateAskShown = false
+    private var pendingInstallAfterPermission = false
+
+    // ---- listes de blocage ----
+    var blockListUpdating by mutableStateOf(false)
+        private set
+    var blockListRefresh by mutableStateOf(0)
+        private set
+
+    // ---- zaps ----
+    var zapWorking by mutableStateOf(false)
+        private set
+    var zapResult by mutableStateOf<PreparedZap?>(null)
+        private set
+    var zapError by mutableStateOf<String?>(null)
+        private set
+
+    // ---- signalement de bug / suggestion ----
+    var feedbackVisible by mutableStateOf(false)
+        private set
 
     // ---- état Compose ----
     val tabs = mutableStateListOf<TabState>()
@@ -162,7 +232,12 @@ class BrowserController(val activity: Activity) {
         refreshBlocker()
         refreshIdentities()
         onboardingVisible = !settings.onboarding_done && identities.isEmpty()
+        loadUpdateState()
         newTab(select = true)
+        scope.launch {
+            delay(2000)
+            autoUpdateCheckIfNeeded()
+        }
     }
 
     private fun loadAssetList(name: String): List<String> = try {
@@ -171,9 +246,24 @@ class BrowserController(val activity: Activity) {
         emptyList()
     }
 
+    private fun loadListDomains(id: String): List<String> {
+        val f = File(listFilesDir, "$id.txt")
+        if (f.exists()) {
+            return try {
+                Blocker.parseListText(f.readText(Charsets.UTF_8))
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+        return when (id) {
+            "ads-trackers" -> builtinAds
+            else -> emptyList()
+        }
+    }
+
     private fun refreshBlocker() {
         val lists = ArrayList<String>()
-        if (settings.enabled_blocklists.contains("ads-trackers")) lists.addAll(builtinAds)
+        for (id in settings.enabled_blocklists) lists.addAll(loadListDomains(id))
         lists.addAll(settings.blacklist)
         blocker = if (settings.blockingActive) Blocker(lists, settings.whitelist) else Blocker()
     }
@@ -188,6 +278,9 @@ class BrowserController(val activity: Activity) {
     private fun titleFor(page: InternalPage): String = when (page) {
         InternalPage.HOME -> "Accueil"
         InternalPage.PLAY -> "Jeux"
+        InternalPage.ZAPS -> "Zaps"
+        InternalPage.UPDATE -> "Mises à jour"
+        InternalPage.DNS -> "DNS sécurisé"
         InternalPage.ABOUT -> "À propos"
         InternalPage.BOOKMARKS -> "Favoris"
         InternalPage.HISTORY -> "Historique"
@@ -278,6 +371,58 @@ class BrowserController(val activity: Activity) {
     private fun showActiveWebView() {
         val frame = container ?: return
         renderActiveWebView(frame, activeTabId)
+    }
+
+    // -------------------------------------------------------------- plein écran
+
+    private fun attachCustomView(frame: FrameLayout) {
+        val view = customView ?: return
+        if (view.parent === frame && frame.childCount == 1) return
+        (view.parent as? ViewGroup)?.removeView(view)
+        frame.removeAllViews()
+        frame.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        view.requestFocus()
+    }
+
+    fun showFullscreenIn(frame: FrameLayout) {
+        fullscreenContainer = frame
+        attachCustomView(frame)
+    }
+
+    fun detachFullscreenContainer(frame: FrameLayout) {
+        if (fullscreenContainer === frame) {
+            frame.removeAllViews()
+            fullscreenContainer = null
+        }
+    }
+
+    /** Quitte le plein écran HTML5 (bouton, bouton Retour ou Échap). */
+    fun exitHtmlFullscreen() = exitHtmlFullscreenInternal(notifyWebView = true)
+
+    private fun exitHtmlFullscreenInternal(notifyWebView: Boolean) {
+        val view = customView
+        if (view == null && !htmlFullscreen) return
+        (view?.parent as? ViewGroup)?.removeView(view)
+        customView = null
+        fullscreenContainer?.removeAllViews()
+        htmlFullscreen = false
+        val cb = customViewCallback
+        customViewCallback = null
+        if (notifyWebView) {
+            try {
+                cb?.onCustomViewHidden()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    /** Mode immersif manuel : masque la barre d'onglets, la barre d'adresse et les barres système. */
+    fun enterImmersive() {
+        immersive = true
+    }
+
+    fun exitImmersive() {
+        immersive = false
     }
 
     private fun renderActiveWebView(frame: FrameLayout, tabId: Long) {
@@ -372,6 +517,9 @@ class BrowserController(val activity: Activity) {
         when {
             clean == "pb://home" || clean.startsWith("pb://home?") -> page = InternalPage.HOME
             clean == "pb://play" || clean.startsWith("pb://play?") || clean.startsWith("pb://play/") -> page = InternalPage.PLAY
+            clean == "pb://zaps" || clean.startsWith("pb://zaps?") || clean == "pb:zaps" || clean.startsWith("pb:zaps?") -> page = InternalPage.ZAPS
+            clean == "pb://update" || clean.startsWith("pb://update?") -> page = InternalPage.UPDATE
+            clean == "pb://dns" || clean.startsWith("pb://dns?") -> page = InternalPage.DNS
             clean == "pb://about" || clean.startsWith("pb://about?") -> page = InternalPage.ABOUT
             clean == "pb://bookmarks" -> page = InternalPage.BOOKMARKS
             clean == "pb://history" -> page = InternalPage.HISTORY
@@ -396,6 +544,7 @@ class BrowserController(val activity: Activity) {
         }
         showActiveWebView()
         if (page == InternalPage.HISTORY) loadHistory()
+        if (page == InternalPage.UPDATE) checkForUpdates(force = false, userInitiated = false)
     }
 
     fun goHome() = openInternal(activeTabId, "pb://home")
@@ -673,6 +822,22 @@ class BrowserController(val activity: Activity) {
             override fun onPermissionRequest(request: PermissionRequest?) {
                 request?.deny()
             }
+
+            // Plein écran HTML5 (requestFullscreen, jeux, vidéos).
+            override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
+                if (view == null || customView != null) {
+                    callback?.onCustomViewHidden()
+                    return
+                }
+                customView = view
+                customViewCallback = callback
+                htmlFullscreen = true
+                fullscreenContainer?.let { frame -> attachCustomView(frame) }
+            }
+
+            override fun onHideCustomView() {
+                exitHtmlFullscreenInternal(notifyWebView = false)
+            }
         }
 
         wv.setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
@@ -727,8 +892,8 @@ class BrowserController(val activity: Activity) {
         }
     }
 
-    fun addBookmark(title: String, url: String) {
-        val updated = bookmarksStore.add(bookmarks, title, url)
+    fun addBookmark(title: String, url: String, folder: String = "") {
+        val updated = bookmarksStore.add(bookmarks, title, url, folder)
         bookmarks.clear(); bookmarks.addAll(updated)
     }
 
@@ -773,6 +938,497 @@ class BrowserController(val activity: Activity) {
         } catch (_: Exception) {
         }
         sessionBlocked = 0
+    }
+
+    // ------------------------------------------------------- thèmes / favores
+
+    fun selectTheme(themeId: String) {
+        updateSettings(settings.copy(theme_id = themeId))
+    }
+
+    fun updateBookmark(oldUrl: String, title: String, url: String, folder: String) {
+        val updated = bookmarksStore.update(bookmarks, oldUrl, title, url, folder)
+        bookmarks.clear()
+        bookmarks.addAll(updated)
+    }
+
+    fun moveBookmark(url: String, direction: Int) {
+        val updated = bookmarksStore.move(bookmarks, url, direction)
+        bookmarks.clear()
+        bookmarks.addAll(updated)
+    }
+
+    fun exportBookmarksJson(): String = bookmarksStore.exportJson(bookmarks)
+
+    fun importBookmarksJson(text: String): Int {
+        val (updated, count) = bookmarksStore.importJson(bookmarks, text)
+        if (count > 0) {
+            bookmarks.clear()
+            bookmarks.addAll(updated)
+            toast("$count favori(s) importé(s)")
+        } else {
+            toast("Aucun favori importé (fichier JSON invalide ?)")
+        }
+        return count
+    }
+
+    // ----------------------------------------------- listes de blocage (maj)
+
+    fun blockListInfos(): List<BlockListInfo> {
+        return BLOCKLIST_CATALOG.map { def ->
+            val f = File(listFilesDir, "${def.id}.txt")
+            val updated = if (f.exists()) {
+                try {
+                    SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(f.lastModified()))
+                } catch (_: Exception) {
+                    null
+                }
+            } else null
+            BlockListInfo(
+                id = def.id,
+                title = def.title,
+                description = def.description,
+                url = def.url,
+                builtin = def.builtin,
+                enabled = settings.enabled_blocklists.contains(def.id),
+                count = loadListDomains(def.id).size,
+                updated = updated,
+            )
+        }
+    }
+
+    fun setBlockListEnabled(id: String, enabled: Boolean) {
+        val current = settings.enabled_blocklists.toMutableList()
+        if (enabled) {
+            if (id !in current) current.add(id)
+        } else {
+            current.removeAll { it == id }
+        }
+        updateSettings(settings.copy(enabled_blocklists = current))
+        blockListRefresh++
+    }
+
+    fun updateAllBlockLists() {
+        if (blockListUpdating) return
+        val defs = BLOCKLIST_CATALOG.filter { it.url != null && settings.enabled_blocklists.contains(it.id) }
+        if (defs.isEmpty()) {
+            toast("Aucune liste téléchargeable activée")
+            return
+        }
+        blockListUpdating = true
+        scope.launch {
+            val res = withContext(Dispatchers.IO) {
+                var ok = 0
+                var fail = 0
+                var lastError = ""
+                for (def in defs) {
+                    try {
+                        downloadBlockList(def)
+                        ok++
+                    } catch (e: Exception) {
+                        fail++
+                        lastError = e.message ?: "erreur"
+                    }
+                }
+                Triple(ok, fail, lastError)
+            }
+            blockListUpdating = false
+            refreshBlocker()
+            blockListRefresh++
+            val (ok, fail, err) = res
+            toast(
+                when {
+                    fail == 0 -> "$ok liste(s) mise(s) à jour"
+                    ok == 0 -> "Mise à jour impossible : $err"
+                    else -> "$ok liste(s) mise(s) à jour, $fail échec(s)"
+                }
+            )
+        }
+    }
+
+    private fun downloadBlockList(def: BlockListDef) {
+        val url = def.url ?: return
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 20000
+            readTimeout = 30000
+            requestMethod = "GET"
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "PrivateBrowser/0.2-Android")
+        }
+        try {
+            val code = conn.responseCode
+            if (code !in 200..299) throw UpdateException("HTTP $code")
+            val text = conn.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                val sb = StringBuilder()
+                val buf = CharArray(8192)
+                while (true) {
+                    val n = reader.read(buf)
+                    if (n < 0) break
+                    sb.append(buf, 0, n)
+                    if (sb.length > 12 * 1024 * 1024) throw UpdateException("Liste trop volumineuse")
+                }
+                sb.toString()
+            }
+            val domains = Blocker.parseListText(text)
+                .filter { '.' in it && it != "localhost" && !it.startsWith("localhost.") && it != "local" }
+            if (domains.isEmpty()) throw UpdateException("liste vide")
+            val header = "# source: ${def.url}\n# updated: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())}\n"
+            val target = File(listFilesDir, "${def.id}.txt")
+            target.parentFile?.mkdirs()
+            target.writeText(header + domains.joinToString("\n") + "\n", Charsets.UTF_8)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    // ------------------------------------------------------------- DNS privé
+
+    fun privateDnsState(): PrivateDnsState {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return PrivateDnsState(false, false, null)
+        return try {
+            val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val network = cm.activeNetwork ?: return PrivateDnsState(true, false, null)
+            val lp = cm.getLinkProperties(network) ?: return PrivateDnsState(true, false, null)
+            PrivateDnsState(true, lp.isPrivateDnsActive, lp.privateDnsServerName)
+        } catch (_: Exception) {
+            PrivateDnsState(true, false, null)
+        }
+    }
+
+    fun openNetworkSettings() {
+        try {
+            activity.startActivity(Intent(AndroidSettings.ACTION_WIRELESS_SETTINGS))
+        } catch (_: Exception) {
+            try {
+                activity.startActivity(Intent(AndroidSettings.ACTION_SETTINGS))
+            } catch (_: Exception) {
+                toast("Réglages réseau indisponibles")
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ mises à jour
+
+    private fun currentVersionInfo(): Pair<Int, String> {
+        return try {
+            val pi = appContext.packageManager.getPackageInfo(appContext.packageName, 0)
+            @Suppress("DEPRECATION")
+            val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pi.longVersionCode.toInt() else pi.versionCode
+            code to (pi.versionName ?: "0")
+        } catch (_: Exception) {
+            0 to "0"
+        }
+    }
+
+    fun currentVersionName(): String = currentVersionInfo().second
+
+    private fun loadUpdateState() {
+        try {
+            if (!updateStateFile.exists()) return
+            val o = JSONObject(updateStateFile.readText(Charsets.UTF_8))
+            lastUpdateCheckAt = o.optLong("last_check", 0)
+            val latest = UpdateInfo.fromJson(o.optJSONObject("latest")) ?: return
+            val (code, name) = currentVersionInfo()
+            if (UpdateManifest.isNewer(latest, code, name)) updateInfo = latest
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun saveUpdateState(info: UpdateInfo) {
+        try {
+            val o = JSONObject()
+                .put("last_check", System.currentTimeMillis() / 1000)
+                .put("latest", info.toJson())
+            updateStateFile.writeText(o.toString(2) + "\n", Charsets.UTF_8)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun autoUpdateCheckIfNeeded() {
+        if (onboardingVisible) return
+        when (settings.update_check) {
+            "off" -> Unit
+            "ask" -> if (!updateAskShown) {
+                updateAskShown = true
+                updateAskVisible = true
+            }
+            "on" -> {
+                val now = System.currentTimeMillis() / 1000
+                if (lastUpdateCheckAt <= 0 || now - lastUpdateCheckAt >= UpdateManifest.CHECK_INTERVAL_SECONDS) {
+                    checkForUpdates(force = false, userInitiated = false)
+                }
+            }
+        }
+    }
+
+    fun answerUpdateAsk(accept: Boolean) {
+        updateAskVisible = false
+        if (accept) {
+            updateSettings(settings.copy(update_check = "on"))
+            checkForUpdates(force = true, userInitiated = true)
+        } else {
+            updateSettings(settings.copy(update_check = "off"))
+        }
+    }
+
+    fun setUpdateCheckMode(mode: String) {
+        if (mode !in setOf("ask", "on", "off")) return
+        updateSettings(settings.copy(update_check = mode))
+        if (mode == "on") checkForUpdates(force = false, userInitiated = false)
+    }
+
+    fun dismissUpdateAvailable(openPage: Boolean) {
+        updateAvailableVisible = false
+        val info = updateInfo ?: return
+        if (settings.update_dismissed != info.version) {
+            updateSettings(settings.copy(update_dismissed = info.version))
+        }
+        if (openPage) openInternal(activeTabId, "pb://update")
+    }
+
+    fun checkForUpdates(force: Boolean = false, userInitiated: Boolean = false) {
+        if (updateChecking) return
+        if (!force && settings.update_check == "off" && !userInitiated) return
+        val now = System.currentTimeMillis() / 1000
+        if (!force && lastUpdateCheckAt > 0 && now - lastUpdateCheckAt < UpdateManifest.CHECK_INTERVAL_SECONDS) return
+        updateChecking = true
+        updateError = null
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { fetchAndVerifyManifest() }
+            updateChecking = false
+            lastUpdateCheckAt = System.currentTimeMillis() / 1000
+            result.onSuccess { info ->
+                saveUpdateState(info)
+                val (code, name) = currentVersionInfo()
+                if (UpdateManifest.isNewer(info, code, name)) {
+                    updateInfo = info
+                    if (!userInitiated && settings.update_check == "on" && settings.update_dismissed != info.version) {
+                        updateAvailableVisible = true
+                    }
+                    if (userInitiated) toast("Mise à jour disponible : ${info.version}")
+                } else {
+                    updateInfo = null
+                    if (userInitiated) toast("Private Browser est à jour ($name)")
+                }
+            }.onFailure { e ->
+                updateError = e.message ?: "Vérification impossible"
+                if (userInitiated) toast(updateError!!)
+            }
+        }
+    }
+
+    private fun fetchAndVerifyManifest(): Result<UpdateInfo> {
+        return try {
+            val conn = (URL(UpdateManifest.MANIFEST_URL).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15000
+                readTimeout = 15000
+                requestMethod = "GET"
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", UpdateManifest.USER_AGENT)
+            }
+            try {
+                val code = conn.responseCode
+                if (code !in 200..299) throw UpdateException("Le serveur de mise à jour a répondu $code.")
+                val bytes = conn.inputStream.use { input ->
+                    val out = ByteArrayOutputStream()
+                    val buf = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        total += n
+                        if (total > UpdateManifest.MAX_MANIFEST) throw UpdateException("Fichier de mise à jour trop volumineux.")
+                        out.write(buf, 0, n)
+                    }
+                    out.toByteArray()
+                }
+                Result.success(UpdateManifest.verifyManifest(bytes))
+            } finally {
+                conn.disconnect()
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    fun downloadAndInstallUpdate() {
+        val info = updateInfo ?: return
+        val fileInfo = info.apk ?: run {
+            toast("Aucun APK dans la mise à jour")
+            return
+        }
+        if (updateDownloadProgress != null) return
+        updateDownloadProgress = 0
+        scope.launch {
+            val file = withContext(Dispatchers.IO) { downloadApk(info, fileInfo) }
+            updateDownloadProgress = null
+            if (file != null) installApk(file)
+        }
+    }
+
+    private fun downloadApk(info: UpdateInfo, f: UpdateFileInfo): File? {
+        val dir = File(appContext.filesDir, "updates").apply { mkdirs() }
+        val target = File(dir, "private-browser-${info.version}.apk")
+        val tmp = File(dir, "download.tmp")
+        try {
+            val conn = (URL(f.url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15000
+                readTimeout = 30000
+                requestMethod = "GET"
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", UpdateManifest.USER_AGENT)
+            }
+            try {
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    toastMain("Téléchargement impossible (HTTP $code)")
+                    return null
+                }
+                val total = conn.contentLengthLong.takeIf { it > 0 } ?: f.size
+                if (total > UpdateManifest.MAX_FILE) {
+                    toastMain("Fichier de mise à jour trop volumineux")
+                    return null
+                }
+                val md = MessageDigest.getInstance("SHA-256")
+                var read = 0L
+                var lastPct = -1
+                conn.inputStream.use { input ->
+                    tmp.outputStream().use { out ->
+                        val buf = ByteArray(16384)
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            read += n
+                            if (read > UpdateManifest.MAX_FILE) throw UpdateException("Fichier trop volumineux")
+                            md.update(buf, 0, n)
+                            out.write(buf, 0, n)
+                            if (total > 0) {
+                                val pct = ((read * 100) / total).toInt().coerceIn(0, 100)
+                                if (pct != lastPct) {
+                                    lastPct = pct
+                                    mainHandler.post { updateDownloadProgress = pct }
+                                }
+                            }
+                        }
+                    }
+                }
+                val sha = md.digest().joinToString("") { "%02x".format(it) }
+                if (f.size > 0 && read != f.size) {
+                    tmp.delete()
+                    toastMain("Taille du fichier incorrecte : téléchargement refusé")
+                    return null
+                }
+                if (sha != f.sha256.lowercase()) {
+                    tmp.delete()
+                    toastMain("Somme SHA-256 incorrecte : fichier refusé")
+                    return null
+                }
+                if (target.exists()) target.delete()
+                if (!tmp.renameTo(target)) {
+                    tmp.copyTo(target, overwrite = true)
+                    tmp.delete()
+                }
+                return target
+            } finally {
+                conn.disconnect()
+            }
+        } catch (e: Exception) {
+            tmp.delete()
+            toastMain("Téléchargement impossible : ${e.message ?: "erreur"}")
+            return null
+        }
+    }
+
+    private fun toastMain(msg: String) {
+        mainHandler.post { toast(msg) }
+    }
+
+    private fun installApk(file: File) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !appContext.packageManager.canRequestPackageInstalls()) {
+                pendingInstallAfterPermission = true
+                toast("Autorisez l'installation depuis Private Browser, puis revenez sur Mises à jour")
+                activity.startActivity(
+                    Intent(AndroidSettings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${appContext.packageName}"))
+                )
+                return
+            }
+            val uri = FileProvider.getUriForFile(appContext, appContext.packageName + ".updates", file)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            activity.startActivity(intent)
+            toast("Confirmez l'installation de la mise à jour")
+        } catch (e: Exception) {
+            toast("Installation impossible : ${e.message ?: "erreur"}")
+        }
+    }
+
+    // ------------------------------------------------------------------ zaps
+
+    fun setActiveLud16(lud16: String): Boolean {
+        val ident = activeIdentityOrNull() ?: return false
+        val value = lud16.trim()
+        if (value.isNotEmpty()) {
+            val parts = value.split("@")
+            if (parts.size != 2 || parts[0].isBlank() || !parts[1].contains(".")) {
+                toast("Adresse Lightning invalide (format nom@domaine)")
+                return false
+            }
+        }
+        identityStore.setLud16(ident.id, value)
+        refreshIdentities()
+        toast(if (value.isEmpty()) "Adresse Lightning effacée" else "Adresse Lightning enregistrée")
+        return true
+    }
+
+    fun prepareZap(lud16: String, amountSats: Int, comment: String) {
+        if (zapWorking) return
+        zapResult = null
+        zapError = null
+        val ident = activeIdentityOrNull()
+        if (ident == null) {
+            zapError = "Mode anonyme : aucun profil Nostr. Choisissez un profil pour signer le zap."
+            return
+        }
+        val priv = identityStore.privateKeyHex(ident.id)
+        if (priv == null) {
+            zapError = "Clé privée indisponible pour ce profil (lecture seule)."
+            return
+        }
+        if (amountSats <= 0) {
+            zapError = "Montant invalide."
+            return
+        }
+        zapWorking = true
+        scope.launch {
+            try {
+                val res = withContext(Dispatchers.IO) {
+                    Zaps.prepareZap(lud16, priv, ident.pubkeyHex, amountSats, comment)
+                }
+                zapResult = res
+                zapError = null
+            } catch (e: Exception) {
+                zapError = e.message ?: "Zap impossible"
+                zapResult = null
+            } finally {
+                zapWorking = false
+            }
+        }
+    }
+
+    fun clearZap() {
+        zapResult = null
+        zapError = null
+    }
+
+    fun openLightningUri(invoice: String) {
+        try {
+            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("lightning:$invoice")))
+        } catch (_: Exception) {
+            toast("Aucun portefeuille Lightning installé — scannez le QR")
+        }
     }
 
     // ---------------------------------------------------------------- réglages
@@ -921,6 +1577,10 @@ class BrowserController(val activity: Activity) {
         if (!settings.onboarding_done) {
             updateSettings(settings.copy(onboarding_done = true))
         }
+        scope.launch {
+            delay(1000)
+            autoUpdateCheckIfNeeded()
+        }
     }
 
     fun createIdentity(name: String): Boolean {
@@ -980,6 +1640,60 @@ class BrowserController(val activity: Activity) {
     fun revokeNip07Site(site: String) {
         nip07Perms.remove(site)
         toast("Autorisation retirée pour $site")
+    }
+
+    // -------------------------------------------------- écrire à ProAppli
+
+    fun openFeedback() {
+        feedbackVisible = true
+    }
+
+    fun closeFeedback() {
+        feedbackVisible = false
+    }
+
+    fun feedbackDiagnostics(): String {
+        val (code, name) = currentVersionInfo()
+        val tab = activeTab()
+        val page = tab?.url?.takeIf { it.isNotBlank() } ?: "—"
+        return "Private Browser Android $name (code $code)\n" +
+            "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n" +
+            "Appareil : ${Build.MANUFACTURER} ${Build.MODEL}\n" +
+            "Page : $page"
+    }
+
+    /** Ouvre l'application de messagerie avec un e-mail prérempli vers contact@proappli.com. */
+    fun sendFeedback(kind: String, message: String, includeDiagnostics: Boolean): Boolean {
+        val parts = ArrayList<String>()
+        parts.add(message.trim())
+        if (includeDiagnostics) {
+            parts.add("---- Informations techniques ----\n" + feedbackDiagnostics())
+        }
+        parts.add("— Envoyé depuis Private Browser Android")
+        val body = parts.joinToString("\n\n")
+        val subject = "[Private Browser Android] $kind"
+        return try {
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_EMAIL, arrayOf(FEEDBACK_EMAIL))
+                putExtra(Intent.EXTRA_SUBJECT, subject)
+                putExtra(Intent.EXTRA_TEXT, body)
+            }
+            activity.startActivity(Intent.createChooser(intent, "Envoyer le message à ProAppli"))
+            true
+        } catch (_: Exception) {
+            try {
+                copyToClipboard("Adresse ProAppli", FEEDBACK_EMAIL)
+            } catch (_: Exception) {
+            }
+            toast("Aucune application e-mail : adresse $FEEDBACK_EMAIL copiée")
+            false
+        }
+    }
+
+    fun openFeedbackGithub() {
+        closeFeedback()
+        navigate(activeTabId, "https://github.com/netvincennes/proappli_browser_android/issues")
     }
 
     fun copyToClipboard(label: String, text: String) {
@@ -1203,6 +1917,14 @@ class BrowserController(val activity: Activity) {
 
     fun onResume() {
         webViews.values.forEach { runCatching { it.onResume() } }
+        if (pendingInstallAfterPermission) {
+            pendingInstallAfterPermission = false
+            val info = updateInfo
+            val file = File(File(appContext.filesDir, "updates"), "private-browser-${info?.version ?: ""}.apk")
+            if (info != null && file.exists() && appContext.packageManager.canRequestPackageInstalls()) {
+                installApk(file)
+            }
+        }
     }
 
     fun destroy() {
@@ -1221,7 +1943,8 @@ class BrowserController(val activity: Activity) {
     }
 
     companion object {
-        private val EXTERNAL_SCHEMES = setOf("mailto", "tel", "sms", "geo", "market", "magnet")
+        const val FEEDBACK_EMAIL = "contact@proappli.com"
+        private val EXTERNAL_SCHEMES = setOf("mailto", "tel", "sms", "geo", "market", "magnet", "lightning")
         private val KNOWN_SCHEMES = EXTERNAL_SCHEMES + setOf(
             "http", "https", "pb", "javascript", "file", "content", "data", "about", "intent", "blob"
         )

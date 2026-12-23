@@ -264,6 +264,16 @@ class IdentityStore(
         return ident
     }
 
+    /** Adresse Lightning publique (lud16) du profil, publiée dans le profil Nostr (kind 0). */
+    @Synchronized
+    fun setLud16(id: String, lud16: String) {
+        val d = load()
+        val value = lud16.trim()
+        val list = d.identities.map { if (it.id == id) it.copy(lud16 = value) else it }
+        data = StoreData(d.activeId, list)
+        save()
+    }
+
     @Synchronized
     fun setActive(id: String) {
         val d = load()

@@ -94,6 +94,13 @@ object Bech32 {
         return hrp to ByteArray(raw.size) { raw[it].toByte() }
     }
 
+    /** LUD-01 : encodage bech32 d'une URL LNURL (même algorithme que core/zaps.lnurl_encode). */
+    fun lnurlEncode(url: String): String {
+        val data = convertBits(url.toByteArray(Charsets.UTF_8).map { it.toInt() and 0xff }, 8, 5, true)
+            ?: throw IllegalArgumentException("convertbits a échoué")
+        return encodeWords("lnurl", data)
+    }
+
     fun npubFromHex(pubHex: String): String = nip19Encode("npub", NostrCrypto.hexToBytes(pubHex))
 
     fun nsecFromHex(privHex: String): String = nip19Encode("nsec", NostrCrypto.hexToBytes(privHex))

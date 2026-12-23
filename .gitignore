@@ -13,3 +13,5 @@
 *.jks
 *.properties
 !gradle.properties
+
+dist/

@@ -37,6 +37,11 @@ data class BrowserSettings(
     val blocked_count: Long = 0,
     val default_zoom: Float = 1.0f,
     val onboarding_done: Boolean = false,
+    val theme_id: String = "nordic-frost",
+    val update_check: String = "ask", // ask | on | off
+    val update_dismissed: String = "",
+    val donation_lud16: String = "proappli@blink.sv",
+    val donation_npub: String = "npub1jj9cn042kzz3gczm4k6j9awzl448xzprj6jnmyq9wawxzuyqz5rsh4rp34",
 ) {
     val strict: Boolean get() = protection_level == "strict"
     val blockingActive: Boolean get() = adblock_enabled && protection_level != "off"
@@ -67,6 +72,12 @@ class SettingsStore(private val file: File) {
                 default_zoom = o.optDouble("default_zoom", d.default_zoom.toDouble()).toFloat()
                     .coerceIn(0.5f, 3.0f),
                 onboarding_done = o.optBoolean("onboarding_done", d.onboarding_done),
+                theme_id = o.optString("theme_id", d.theme_id).ifBlank { d.theme_id },
+                update_check = o.optString("update_check", d.update_check)
+                    .takeIf { it == "ask" || it == "on" || it == "off" } ?: d.update_check,
+                update_dismissed = o.optString("update_dismissed", d.update_dismissed),
+                donation_lud16 = o.optString("donation_lud16", d.donation_lud16),
+                donation_npub = o.optString("donation_npub", d.donation_npub),
             )
         } catch (_: Exception) {
             BrowserSettings()
@@ -96,6 +107,11 @@ class SettingsStore(private val file: File) {
         o.put("blocked_count", s.blocked_count)
         o.put("default_zoom", s.default_zoom.toDouble())
         o.put("onboarding_done", s.onboarding_done)
+        o.put("theme_id", s.theme_id)
+        o.put("update_check", s.update_check)
+        o.put("update_dismissed", s.update_dismissed)
+        o.put("donation_lud16", s.donation_lud16)
+        o.put("donation_npub", s.donation_npub)
         file.writeText(o.toString(2) + "\n", Charsets.UTF_8)
     }
 }

@@ -1,11 +1,23 @@
 # ProAppli Private Browser — Android (com.proappli.browser)
 
-Version Android **0.1.0** (V1 simple) du navigateur libre et local-first de ProAppli.
-Application Kotlin/Compose avec **Android System WebView** (Chromium) et **Nostr (NIP-07)**.
+Version Android **0.2.0** du navigateur libre et local-first de ProAppli.
+Application Kotlin/Compose avec **Android System WebView** (Chromium), **Nostr (NIP-07)** et **zaps Lightning**.
 
 - Paquet : `com.proappli.browser` — libellé : « Private Browser »
 - Licence : GPL-3.0-or-later (voir LICENSE ; la partie serveur `proappli.com` est AGPL-3.0-or-later)
 - Signature release : clé officielle Proappli (`~/.android/proappli-release.keystore`), même certificat que Talk.
+
+## Nouveautés 0.2.0
+
+- **Plein écran** : plein écran HTML5 (`onShowCustomView` : jeux, vidéos, `requestFullscreen()`) et mode immersif manuel (menu ⋮ › Plein écran) ; sortie par le bouton « ✕ Quitter le plein écran », le bouton Retour ou Échap.
+- **Mises à jour automatiques** : manifeste signé Ed25519 `pb-update-android.json` (produit `private-browser-android`, clé publique du bureau), vérification au plus une fois par jour (`update_check = ask|on|off` dans `settings.json`), téléchargement de l'APK avec vérification SHA-256 puis installation via le fournisseur de fichiers et l'installateur Android (confirmation système, même clé Proappli → mise à jour sur place). Page `pb://update`.
+- **Thèmes du bureau** : les 8 fichiers `.theme.json` de `data/themes` sont embarqués dans `assets/themes` et appliqués à Material 3 via `theme_id` (ou « Système » avec `theme_id = "auto"`).
+- **Favoris complets** : modification (URL, titre, dossier), dossiers, ordre (monter/descendre), export/import JSON compatibles `bookmarks.json`.
+- **`pb://about?lang=fr|en`** bilingue avec sélecteur de langue.
+- **`pb://dns`** : explication du DNS privé Android (WebView utilise le DNS système), détection du DNS privé actif et liste de fournisseurs à copier (AdGuard, famille, Cloudflare, Quad9, Mullvad, UncensoredDNS).
+- **Listes de blocage** : catalogue activable/désactivable (ads-trackers, phishing-local, StevenBlack, AdAway, Phishing Army) et bouton de mise à jour des listes hosts téléchargeables dans `data/lists/`.
+- **`pb://zaps`** : adresse Lightning `lud16` du profil, préparation d'un zap NIP-57 (demande signée + facture Lightning via LNURL-pay), QR et ouverture du portefeuille via `lightning:` ; don à ProAppli (`proappli@blink.sv`).
+- **Écrire à ProAppli** : menu ⋮ › « Signaler un bug / une idée » (e-mail prérempli vers `contact@proappli.com`, informations techniques optionnelles, lien GitHub issues).
 
 ## Ce que fait la V1
 

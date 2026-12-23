@@ -17,7 +17,7 @@ class MainActivity : ComponentActivity() {
         controller = BrowserController(this)
         controller.openFromIntent(intent)
         setContent {
-            BrowserTheme {
+            BrowserTheme(themeId = controller.settings.theme_id) {
                 BrowserApp(controller)
             }
         }
