@@ -171,6 +171,10 @@ fun ZapsScreen(controller: BrowserController) {
             }
         }
 
+        if (controller.zapWorking && zap == null && err == null) {
+            Spacer(Modifier.height(8.dp))
+            Text("Préparation de la facture Lightning…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         err?.let {
             Spacer(Modifier.height(8.dp))
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

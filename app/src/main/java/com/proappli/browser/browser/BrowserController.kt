@@ -239,6 +239,12 @@ class BrowserController(val activity: Activity) {
         private set
     var dmStatus by mutableStateOf<String?>(null)
         private set
+    var nostrRelays by mutableStateOf<List<String>>(emptyList())
+        private set
+    var profilePublishing by mutableStateOf(false)
+        private set
+    var profileStatus by mutableStateOf<String?>(null)
+        private set
 
     // ---- état Compose ----
     val tabs = mutableStateListOf<TabState>()
@@ -273,6 +279,7 @@ class BrowserController(val activity: Activity) {
         refreshIdentities()
         onboardingVisible = !settings.onboarding_done && identities.isEmpty()
         loadUpdateState()
+        reloadNostrRelays()
         newTab(select = true)
         scope.launch {
             delay(2000)
@@ -1161,6 +1168,166 @@ class BrowserController(val activity: Activity) {
             }
         }
         return true
+    }
+
+    // ---- relais, profil public, zaps sur les notes ----
+
+    fun reloadNostrRelays() {
+        nostrRelays = nostrStore.listRelayUrls()
+    }
+
+    fun addNostrRelay(input: String): Boolean {
+        var url = input.trim()
+        if (url.isEmpty()) return false
+        if (!url.startsWith("ws://") && !url.startsWith("wss://")) {
+            if (url.contains("://")) {
+                toast("Un relais Nostr commence par wss://")
+                return false
+            }
+            url = "wss://$url"
+        }
+        val hostPart = url.substringAfter("://").substringBefore("/")
+        if (hostPart.isBlank() || !hostPart.contains(".")) {
+            toast("Adresse de relais invalide")
+            return false
+        }
+        val current = nostrStore.listRelayUrls().toMutableList()
+        if (url in current) {
+            toast("Ce relais est déjà dans la liste")
+            return false
+        }
+        current.add(url)
+        nostrStore.setRelays(current)
+        reloadNostrRelays()
+        toast("Relais ajouté")
+        return true
+    }
+
+    fun removeNostrRelay(url: String) {
+        val current = nostrStore.listRelayUrls()
+        if (current.size <= 1) {
+            toast("Gardez au moins un relais")
+            return
+        }
+        nostrStore.setRelays(current.filterNot { it == url })
+        reloadNostrRelays()
+        toast("Relais retiré")
+    }
+
+    fun cachedProfileAbout(pubkey: String): String = nostrStore.getProfile(pubkey.lowercase())?.about ?: ""
+
+    /** Publie le profil public Nostr (kind 0) : nom, présentation et adresse Lightning (lud16). */
+    fun publishProfile(nameInput: String, aboutInput: String, lud16Input: String): Boolean {
+        val ident = activeIdentityOrNull() ?: run {
+            toast("Mode anonyme : choisissez un profil")
+            return false
+        }
+        val priv = identityStore.privateKeyHex(ident.id) ?: run {
+            toast("Clé privée indisponible (lecture seule)")
+            return false
+        }
+        if (profilePublishing) return false
+        val name = nameInput.trim().ifEmpty { ident.name }
+        val about = aboutInput.trim()
+        val lud16 = lud16Input.trim()
+        if (lud16.isNotEmpty()) {
+            val parts = lud16.split("@")
+            if (parts.size != 2 || parts[0].isBlank() || !parts[1].contains(".")) {
+                toast("Adresse Lightning invalide (format nom@domaine)")
+                return false
+            }
+        }
+        profilePublishing = true
+        profileStatus = "Publication du profil…"
+        scope.launch {
+            try {
+                val meta = JSONObject()
+                meta.put("name", name)
+                meta.put("display_name", name)
+                if (about.isNotEmpty()) meta.put("about", about)
+                if (lud16.isNotEmpty()) meta.put("lud16", lud16)
+                val evMap = LinkedHashMap<String, Any?>()
+                evMap["content"] = meta.toString()
+                evMap["tags"] = emptyList<List<String>>()
+                evMap["kind"] = 0
+                evMap["created_at"] = System.currentTimeMillis() / 1000
+                val signed = NostrCrypto.signEvent(evMap, priv, ident.pubkeyHex)
+                val event = NostrEvents.toJson(signed)
+                val relays = (NostrStore.PROFILE_RELAYS + nostrStore.enabledRelays()).distinct()
+                val results = withContext(Dispatchers.IO) {
+                    relayClient.publish(relays, event, 9000)
+                }
+                val ok = results.count { it.ok }
+                if (ok > 0) {
+                    withContext(Dispatchers.IO) {
+                        nostrStore.upsertProfile(event)
+                        if (lud16 != ident.lud16) identityStore.setLud16(ident.id, lud16)
+                    }
+                    refreshIdentities()
+                    profileLabels[ident.pubkeyHex] = name
+                    profileStatus = "Profil publié sur $ok/${results.size} relais"
+                    toast("Profil publié")
+                } else {
+                    val reason = results.firstOrNull { !it.ok }?.reason.orEmpty()
+                    profileStatus = "Publication refusée par les relais" + if (reason.isNotEmpty()) " : $reason" else ""
+                    toast("Publication impossible")
+                }
+            } catch (e: Exception) {
+                profileStatus = "Publication impossible : ${e.message ?: "erreur"}"
+                toast("Publication impossible")
+            } finally {
+                profilePublishing = false
+            }
+        }
+        return true
+    }
+
+    /** Prépare un zap NIP-57 sur une note du fil (l'adresse lud16 vient du profil kind 0 de l'auteur). */
+    fun prepareZapForNote(note: FeedNote, amountSats: Int, comment: String) {
+        if (zapWorking) return
+        zapResult = null
+        zapError = null
+        val ident = activeIdentityOrNull() ?: run {
+            zapError = "Mode anonyme : choisissez un profil pour signer le zap."
+            return
+        }
+        val priv = identityStore.privateKeyHex(ident.id) ?: run {
+            zapError = "Clé privée indisponible pour ce profil (lecture seule)."
+            return
+        }
+        if (amountSats <= 0) {
+            zapError = "Montant invalide."
+            return
+        }
+        zapWorking = true
+        scope.launch {
+            try {
+                var labels: Map<String, String> = emptyMap()
+                val target: String = withContext(Dispatchers.IO) {
+                    var p = nostrStore.getProfile(note.pubkey)
+                    if (p == null || p.lud16.isBlank()) {
+                        labels = ensureProfiles(listOf(note.pubkey), 6000)
+                        p = nostrStore.getProfile(note.pubkey)
+                    }
+                    p?.lud16?.trim().orEmpty()
+                }
+                if (labels.isNotEmpty()) profileLabels.putAll(labels)
+                if (target.isEmpty()) {
+                    zapError = "Cet auteur n'a pas publié d'adresse Lightning (lud16) dans son profil Nostr."
+                    return@launch
+                }
+                val res = withContext(Dispatchers.IO) {
+                    Zaps.prepareZap(target, priv, ident.pubkeyHex, amountSats, comment, eventId = note.id)
+                }
+                zapResult = res
+                zapError = null
+            } catch (e: Exception) {
+                zapError = e.message ?: "Zap impossible"
+                zapResult = null
+            } finally {
+                zapWorking = false
+            }
+        }
     }
 
     // ---- contacts ----

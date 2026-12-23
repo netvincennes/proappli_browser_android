@@ -83,6 +83,17 @@ class NostrStore(context: Context, dbFile: File) : SQLiteOpenHelper(context, dbF
         }
     }
 
+    fun listRelayUrls(): List<String> {
+        val out = ArrayList<String>()
+        try {
+            readableDatabase.rawQuery("SELECT url FROM _nostr_relays ORDER BY url", null).use { c ->
+                while (c.moveToNext()) out.add(c.getString(0))
+            }
+        } catch (_: Exception) {
+        }
+        return out
+    }
+
     fun enabledRelays(): List<String> {
         val out = ArrayList<String>()
         try {
@@ -92,6 +103,26 @@ class NostrStore(context: Context, dbFile: File) : SQLiteOpenHelper(context, dbF
         } catch (_: Exception) {
         }
         return out.ifEmpty { DEFAULT_RELAYS }
+    }
+
+    /** Remplace la liste des relais (comme set_relays du bureau ; au moins un relais). */
+    fun setRelays(urls: List<String>) {
+        val clean = urls.map { it.trim() }.filter { it.startsWith("wss://") || it.startsWith("ws://") }.distinct()
+        val finalList = if (clean.isEmpty()) DEFAULT_RELAYS else clean
+        try {
+            val db = writableDatabase
+            db.beginTransaction()
+            try {
+                db.delete("_nostr_relays", null, null)
+                for (u in finalList) {
+                    db.execSQL("INSERT OR IGNORE INTO _nostr_relays(url,enabled,last_ok_at) VALUES(?,1,'')", arrayOf(u))
+                }
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+        } catch (_: Exception) {
+        }
     }
 
     // ------------------------------------------------------------------ DMs

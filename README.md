@@ -1,11 +1,18 @@
 # ProAppli Private Browser — Android (com.proappli.browser)
 
-Version Android **0.3.0** du navigateur libre et local-first de ProAppli.
+Version Android **0.4.0** du navigateur libre et local-first de ProAppli.
 Application Kotlin/Compose avec **Android System WebView** (Chromium), **Nostr (NIP-07, relais, fil, messages privés, contacts)** et **zaps Lightning**.
 
 - Paquet : `com.proappli.browser` — libellé : « Private Browser »
 - Licence : GPL-3.0-or-later (voir LICENSE ; la partie serveur `proappli.com` est AGPL-3.0-or-later)
 - Signature release : clé officielle Proappli (`~/.android/proappli-release.keystore`), même certificat que Talk.
+
+## Nouveautés 0.4.0
+
+- **Profil public Nostr (kind 0)** : depuis `pb://nostr`, publier nom, présentation et adresse Lightning `lud16` sur les relais de profils (nom et `lud16` mis en cache localement et dans `identities.json`).
+- **Zaps NIP-57 sur les notes du fil** : bouton « ⚡ Zapper » sur chaque note de `pb://feed` (montant, message) ; l'adresse `lud16` est lue dans le profil kind 0 de l'auteur, la demande de zap inclut l'id de la note (`e` tag), puis facture QR / portefeuille sur `pb://zaps`.
+- **Gestion des relais Nostr** : liste des relais dans Paramètres (ajouter `wss://…`, retirer), stockée dans `nostr.db` (`_nostr_relays`, comme le bureau).
+- **Ajout rapide aux contacts** depuis une note du fil (« ＋ Contact »).
 
 ## Nouveautés 0.3.0
 
@@ -77,6 +84,13 @@ echo "sdk.dir=/home/<utilisateur>/mydev/android-sdk" > local.properties   # ou ~
 ./gradlew assembleDebug            # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew assembleRelease          # signé avec ~/.android/proappli-release.keystore si présent
 ```
+
+## Publier
+
+L'APK, ses sommes `SHA256SUMS-android-<version>.txt` et l'annonce signée `pb-update-android.json` vont dans
+`_resources/downloads/` de proappli.com, l'annonce en dernier. Ne pas déplacer ce dossier : les applications installées
+y cherchent leurs mises à jour. Le dossier `_apt/` est réservé aux paquets Linux `.deb`.
+Référence : `README.md` du projet `proappli_apt`.
 
 ## Structure
 

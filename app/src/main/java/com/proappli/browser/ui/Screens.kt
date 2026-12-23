@@ -3,6 +3,7 @@ package com.proappli.browser.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -523,6 +525,7 @@ fun SettingsScreen(controller: BrowserController) {
     val s = controller.settings
     val context = LocalContext.current
     val themes = remember { ThemeCatalog.load(context) }
+    var relayInput by remember { mutableStateOf("") }
     // Lu pour recomposer après une mise à jour des listes ou un changement de réglage.
     val blockListRefresh = controller.blockListRefresh
     val listInfos = remember(s.enabled_blocklists, blockListRefresh) { controller.blockListInfos() }
@@ -618,6 +621,33 @@ fun SettingsScreen(controller: BrowserController) {
             onAdd = { controller.addListEntry(it, toBlacklist = true) },
             onRemove = { controller.removeListEntry(it, fromBlacklist = true) },
         )
+
+        Spacer(Modifier.height(12.dp))
+        Text("Relais Nostr", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Utilisés pour le fil public (pb://feed) et les messages privés (pb://dm). Gardez au moins un relais.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        controller.nostrRelays.forEach { url ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(url, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                TextButton(onClick = { controller.removeNostrRelay(url) }) { Text("Retirer") }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = relayInput,
+                onValueChange = { relayInput = it },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                placeholder = { Text("wss://relais.example") },
+            )
+            Spacer(Modifier.width(6.dp))
+            TextButton(onClick = {
+                if (controller.addNostrRelay(relayInput)) relayInput = ""
+            }) { Text("Ajouter") }
+        }
 
         Spacer(Modifier.height(12.dp))
         Text("Réseau et mises à jour", style = MaterialTheme.typography.titleMedium)
@@ -867,6 +897,50 @@ fun NostrScreen(controller: BrowserController) {
                 onClick = { controller.setAnonymousProfile() },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Passer en mode anonyme (aucune clé)") }
+        }
+        active?.let { ident ->
+            Spacer(Modifier.height(12.dp))
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("Profil public Nostr (kind 0)", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Publié sur les relais de profils pour que les autres voient votre nom et votre adresse " +
+                            "Lightning (utile pour recevoir des zaps).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    var pName by remember(ident.id, ident.name) { mutableStateOf(ident.name) }
+                    var pAbout by remember(ident.id, ident.pubkeyHex) { mutableStateOf(controller.cachedProfileAbout(ident.pubkeyHex)) }
+                    var pLud16 by remember(ident.id, ident.lud16) { mutableStateOf(ident.lud16) }
+                    OutlinedTextField(
+                        value = pName, onValueChange = { pName = it },
+                        label = { Text("Nom affiché") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = pAbout, onValueChange = { pAbout = it },
+                        label = { Text("Présentation (facultatif)") }, modifier = Modifier.fillMaxWidth(), maxLines = 3,
+                    )
+                    OutlinedTextField(
+                        value = pLud16, onValueChange = { pLud16 = it },
+                        label = { Text("Adresse Lightning lud16 (pour recevoir des zaps)") },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Button(
+                        onClick = { controller.publishProfile(pName, pAbout, pLud16) },
+                        enabled = !controller.profilePublishing && controller.identityCanSign(ident),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(if (controller.profilePublishing) "Publication…" else "Publier mon profil") }
+                    controller.profileStatus?.let {
+                        Spacer(Modifier.height(4.dp))
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
         }
         Spacer(Modifier.height(12.dp))
         Text("Toutes les identités", style = MaterialTheme.typography.titleMedium)
