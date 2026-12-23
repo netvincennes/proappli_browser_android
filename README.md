@@ -1,11 +1,19 @@
 # ProAppli Private Browser — Android (com.proappli.browser)
 
-Version Android **0.4.0** du navigateur libre et local-first de ProAppli.
+Version Android **0.5.0** du navigateur libre et local-first de ProAppli.
 Application Kotlin/Compose avec **Android System WebView** (Chromium), **Nostr (NIP-07, relais, fil, messages privés, contacts)** et **zaps Lightning**.
 
 - Paquet : `com.proappli.browser` — libellé : « Private Browser »
 - Licence : GPL-3.0-or-later (voir LICENSE ; la partie serveur `proappli.com` est AGPL-3.0-or-later)
 - Signature release : clé officielle Proappli (`~/.android/proappli-release.keystore`), même certificat que Talk.
+
+## Nouveautés 0.5.0
+
+- **Partager une page** : menu ⋮ › Partager… (feuille de partage Android), Copier le lien, Partager sur Nostr (brouillon de note prérempli dans `pb://feed`). L'application reçoit aussi les liens/texte partagés depuis d'autres applications (filtre `ACTION_SEND`).
+- **Imprimer / PDF** : menu ⋮ › Imprimer / Enregistrer en PDF… (boîte d'impression Android avec « Enregistrer au format PDF »).
+- **Enregistrer la page en MHTML** : `WebView.saveWebArchive` puis choix du fichier via le sélecteur Android (`.mhtml`).
+- **Image dans un message privé via Blossom** : bouton 📷 Image dans `pb://dm` ; l'image est réduite à 300 px max (PNG), envoyée sur le serveur Blossom (`blossom_server_url`, défaut https://blossom.primal.net) avec l'authentification NIP-24242 signée par le profil actif, puis le lien public est ajouté au message (NIP-17/NIP-04).
+- `settings.json` : clé `blossom_server_url` (comme le bureau).
 
 ## Nouveautés 0.4.0
 
@@ -91,6 +99,12 @@ L'APK, ses sommes `SHA256SUMS-android-<version>.txt` et l'annonce signée `pb-up
 `_resources/downloads/` de proappli.com, l'annonce en dernier. Ne pas déplacer ce dossier : les applications installées
 y cherchent leurs mises à jour. Le dossier `_apt/` est réservé aux paquets Linux `.deb`.
 Référence : `README.md` du projet `proappli_apt`.
+
+## Intégration continue (GitHub Actions)
+
+Workflow `.github/workflows/android.yml` : tests unitaires, APK release signé avec la clé Proappli, somme SHA-256, manifeste de mise à jour signé Ed25519, artefacts, puis en option release GitHub et publication sur proappli.com (APK, manifeste, `desktop.php` via `tools/update_desktop_php.py`). Déclenchement par tag `v*-android` (publication complète) ou manuel (`workflow_dispatch`).
+
+Secrets du dépôt à renseigner : `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `UPDATE_SIGNING_KEY_PEM`, `INFOMANIAK_SSH_KEY`.
 
 ## Structure
 

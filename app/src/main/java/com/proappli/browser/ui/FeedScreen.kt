@@ -47,6 +47,7 @@ fun FeedScreen(controller: BrowserController) {
     val active = controller.activeIdentityOrNull()
 
     LaunchedEffect(Unit) {
+        controller.consumeFeedDraftPrefill()?.let { draft = it }
         if (controller.feedNotes.isEmpty() && !controller.feedLoading) controller.openFeed()
     }
 

@@ -1,0 +1,201 @@
+name: Android (APK signé, manifeste, publication)
+
+# Déclencheurs :
+#  - push d'un tag « v0.5.0-android » : construit, signe, crée la release GitHub et publie sur proappli.com
+#  - lancement manuel (workflow_dispatch) : construit et signe, publication GitHub/site optionnelle
+on:
+  push:
+    tags:
+      - "v*-android"
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Créer la release GitHub avec l'APK"
+        type: boolean
+        default: false
+      publish_site:
+        description: "Publier sur proappli.com (APK + manifeste signé + desktop.php)"
+        type: boolean
+        default: false
+      notes:
+        description: "Notes de version (français)"
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      version_code: ${{ steps.version.outputs.version_code }}
+      release_tag: ${{ steps.version.outputs.release_tag }}
+      publish_release: ${{ steps.flags.outputs.publish_release }}
+      publish_site: ${{ steps.flags.outputs.publish_site }}
+      size_label: ${{ steps.package.outputs.size_label }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Lire la version de l'application
+        id: version
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          CODE=$(grep -oP 'versionCode = \K[0-9]+' app/build.gradle.kts)
+          if [ -z "$VERSION" ] || [ -z "$CODE" ]; then
+            echo "::error::versionName/versionCode introuvables dans app/build.gradle.kts"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "version_code=$CODE" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG="v${VERSION}-android"
+          fi
+          echo "release_tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Version ${VERSION} (code ${CODE}), tag ${TAG}"
+
+      - name: Drapeaux de publication
+        id: flags
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            echo "publish_release=true" >> "$GITHUB_OUTPUT"
+            echo "publish_site=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish_release=${{ inputs.publish_release }}" >> "$GITHUB_OUTPUT"
+            echo "publish_site=${{ inputs.publish_site }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Clé de signature Android (secrets)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::Secret ANDROID_KEYSTORE_BASE64 manquant"
+            exit 1
+          fi
+          mkdir -p ~/.android
+          printf '%s' "$KEYSTORE_B64" | base64 -d > ~/.android/proappli-release.keystore
+          chmod 600 ~/.android/proappli-release.keystore
+          python3 - <<'PY'
+          import os, pathlib
+          home = pathlib.Path.home()
+          props = home / ".android" / "proappli-release.properties"
+          props.write_text(
+              "storeFile=" + str(home / ".android" / "proappli-release.keystore") + "\n"
+              + "storePassword=" + os.environ["STORE_PASSWORD"] + "\n"
+              + "keyAlias=" + os.environ["KEY_ALIAS"] + "\n"
+              + "keyPassword=" + os.environ["KEY_PASSWORD"] + "\n"
+          )
+          props.chmod(0o600)
+          PY
+
+      - name: Tests unitaires et APK release signé
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon testDebugUnitTest assembleRelease
+
+      - name: APK + somme SHA-256
+        id: package
+        run: |
+          V="${{ steps.version.outputs.version }}"
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/private-browser_${V}_android.apk"
+          (cd dist && sha256sum "private-browser_${V}_android.apk" > "SHA256SUMS-android-${V}.txt" && cat "SHA256SUMS-android-${V}.txt")
+          SIZE_BYTES=$(stat -c%s "dist/private-browser_${V}_android.apk")
+          SIZE_LABEL=$(python3 -c "print(f'{int(${SIZE_BYTES})/1048576:.1f}'.replace('.', ',') + ' Mo')")
+          echo "size_label=$SIZE_LABEL" >> "$GITHUB_OUTPUT"
+          echo "APK : $SIZE_BYTES octets ($SIZE_LABEL)"
+
+      - name: Manifeste de mise à jour signé (Ed25519)
+        env:
+          UPDATE_KEY: ${{ secrets.UPDATE_SIGNING_KEY_PEM }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          V="${{ steps.version.outputs.version }}"
+          CODE="${{ steps.version.outputs.version_code }}"
+          if [ -z "$UPDATE_KEY" ]; then
+            echo "::error::Secret UPDATE_SIGNING_KEY_PEM manquant"
+            exit 1
+          fi
+          mkdir -p ~/.config/private-browser-release
+          printf '%s\n' "$UPDATE_KEY" > ~/.config/private-browser-release/update-signing-key.pem
+          chmod 600 ~/.config/private-browser-release/update-signing-key.pem
+          NOTES_TXT="${NOTES:-Mise à jour Private Browser Android ${V}.}"
+          python3 tools/make_android_update_manifest.py \
+            --version "$V" --version-code "$CODE" --notes "$NOTES_TXT" \
+            --file "apk=dist/private-browser_${V}_android.apk" \
+            --out dist/pb-update-android.json
+
+      - name: Artefacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: private-browser-android-${{ steps.version.outputs.version }}
+          path: dist/
+
+      - name: Release GitHub
+        if: steps.flags.outputs.publish_release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          V="${{ steps.version.outputs.version }}"
+          CODE="${{ steps.version.outputs.version_code }}"
+          TAG="${{ steps.version.outputs.release_tag }}"
+          NOTES_TXT="${NOTES:-Private Browser Android ${V} (versionCode ${CODE}).}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "dist/private-browser_${V}_android.apk" --clobber
+          else
+            gh release create "$TAG" "dist/private-browser_${V}_android.apk" \
+              --title "Private Browser Android ${V}" --notes "$NOTES_TXT"
+          fi
+
+      - name: Clé SSH Infomaniak
+        if: steps.flags.outputs.publish_site == 'true'
+        env:
+          SSH_KEY: ${{ secrets.INFOMANIAK_SSH_KEY }}
+        run: |
+          if [ -z "$SSH_KEY" ]; then
+            echo "::error::Secret INFOMANIAK_SSH_KEY manquant"
+            exit 1
+          fi
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H d209i.ftp.infomaniak.com >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Publier sur proappli.com (APK, manifeste, desktop.php)
+        if: steps.flags.outputs.publish_site == 'true'
+        env:
+          V: ${{ steps.version.outputs.version }}
+          SIZE_LABEL: ${{ steps.package.outputs.size_label }}
+          TAG: ${{ steps.version.outputs.release_tag }}
+        run: |
+          HOST=d209i.ftp.infomaniak.com
+          USER=d209i_ftp
+          CLIENT=/home/clients/e90eeb67c493f7e7d64b0981f16c738e
+          SITE="$CLIENT/sites/proappli.com"
+          DL="$SITE/_resources/downloads"
+          scp -q "dist/private-browser_${V}_android.apk" "dist/pb-update-android.json" "dist/SHA256SUMS-android-${V}.txt" "$USER@$HOST:$DL/"
+          TS=$(date +%Y%m%d_%H%M%S)
+          ssh "$USER@$HOST" "cp '$SITE/appli/webpages/desktop.php' '$CLIENT/desktop.php.bak_$TS'"
+          scp -q "$USER@$HOST:$SITE/appli/webpages/desktop.php" /tmp/desktop.php
+          python3 tools/update_desktop_php.py --file /tmp/desktop.php \
+            --version "$V" --size-label "$SIZE_LABEL" --release-tag "$TAG"
+          scp -q /tmp/desktop.php "$USER@$HOST:$SITE/appli/webpages/desktop.php"
+          echo "Publié : https://proappli.com/_resources/downloads/private-browser_${V}_android.apk"
+          curl -fsSI "https://proappli.com/_resources/downloads/private-browser_${V}_android.apk" | head -3

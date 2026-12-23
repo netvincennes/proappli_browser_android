@@ -8,6 +8,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
@@ -15,6 +16,8 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
+import android.print.PrintAttributes
+import android.print.PrintManager
 import android.provider.Settings as AndroidSettings
 import android.view.View
 import android.view.ViewGroup
@@ -27,6 +30,7 @@ import android.webkit.URLUtil
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.ValueCallback
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebStorage
@@ -49,6 +53,8 @@ import com.proappli.browser.data.Blocker
 import com.proappli.browser.data.BlockDecision
 import com.proappli.browser.data.BlockListDef
 import com.proappli.browser.data.BlockListInfo
+import com.proappli.browser.data.Blossom
+import com.proappli.browser.data.BlossomResult
 import com.proappli.browser.data.Bookmark
 import com.proappli.browser.data.BookmarksStore
 import com.proappli.browser.data.BrowserSettings
@@ -244,6 +250,8 @@ class BrowserController(val activity: Activity) {
     var profilePublishing by mutableStateOf(false)
         private set
     var profileStatus by mutableStateOf<String?>(null)
+        private set
+    var feedDraftPrefill by mutableStateOf<String?>(null)
         private set
 
     // ---- état Compose ----
@@ -669,7 +677,23 @@ class BrowserController(val activity: Activity) {
     }
 
     fun openFromIntent(intent: Intent?) {
-        val data = intent?.data ?: return
+        if (intent == null) return
+        // Lien ou texte partagé depuis une autre application (feuille de partage Android).
+        if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
+            val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
+            if (text.isEmpty()) return
+            val m = Regex("https?://[^\\s<>\"']+").find(text)
+            val target = m?.value ?: text
+            val cur = activeTab()
+            if (tabs.size == 1 && cur != null && cur.internal == InternalPage.HOME && cur.url == "pb://home") {
+                navigate(cur.id, target)
+            } else {
+                newTab(url = target, select = true)
+            }
+            intent.action = null
+            return
+        }
+        val data = intent.data ?: return
         if (intent.action != Intent.ACTION_VIEW) return
         val scheme = data.scheme?.lowercase() ?: return
         if (scheme != "http" && scheme != "https") return
@@ -2326,6 +2350,192 @@ class BrowserController(val activity: Activity) {
     fun revokeNip07Site(site: String) {
         nip07Perms.remove(site)
         toast("Autorisation retirée pour $site")
+    }
+
+    // ---------------------------------------- partage, impression, MHTML, Blossom
+
+    fun consumeFeedDraftPrefill(): String? {
+        val v = feedDraftPrefill
+        feedDraftPrefill = null
+        return v
+    }
+
+    fun shareCurrentPage() {
+        val tab = activeTab() ?: return
+        if (tab.internal != null) return
+        val url = tab.url
+        val title = tab.title.takeIf { it.isNotBlank() && it != url } ?: ""
+        val text = if (title.isNotEmpty()) "$title\n$url" else url
+        try {
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, title)
+                putExtra(Intent.EXTRA_TEXT, text)
+            }
+            activity.startActivity(Intent.createChooser(send, "Partager la page"))
+        } catch (_: Exception) {
+            toast("Partage indisponible")
+        }
+    }
+
+    fun copyCurrentLink() {
+        val tab = activeTab() ?: return
+        if (tab.internal != null) return
+        copyToClipboard("Lien", tab.url)
+    }
+
+    fun shareCurrentPageOnNostr() {
+        val tab = activeTab() ?: return
+        if (tab.internal != null) return
+        val url = tab.url
+        val title = tab.title.takeIf { it.isNotBlank() && it != url } ?: ""
+        feedDraftPrefill = if (title.isNotEmpty()) "$title\n$url" else url
+        openInternal(activeTabId, "pb://feed")
+    }
+
+    /** Ouvre la boîte d'impression Android (qui propose aussi « Enregistrer au format PDF »). */
+    fun printCurrentPage() {
+        val tab = activeTab() ?: return
+        if (tab.internal != null) return
+        val wv = webViews[tab.id] ?: return
+        try {
+            val pm = activity.getSystemService(Context.PRINT_SERVICE) as PrintManager
+            val job = (wv.title?.takeIf { it.isNotBlank() } ?: tab.title.ifBlank { "page" }).take(60)
+            pm.print(job, wv.createPrintDocumentAdapter(job), PrintAttributes.Builder().build())
+        } catch (e: Exception) {
+            toast("Impression indisponible : ${e.message ?: "erreur"}")
+        }
+    }
+
+    /** Enregistre la page courante au format MHTML (snapshot WebView) vers l'URI SAF choisie. */
+    fun exportCurrentPageMhtml(uri: Uri) {
+        val tab = activeTab() ?: return
+        if (tab.internal != null) return
+        val wv = webViews[tab.id] ?: return
+        val tmp = File(appContext.cacheDir, "page-snapshot.mhtml")
+        runCatching { if (tmp.exists()) tmp.delete() }
+        try {
+            wv.saveWebArchive(tmp.absolutePath, false, ValueCallback { path ->
+                mainHandler.post {
+                    try {
+                        val src = if (!path.isNullOrBlank() && File(path).exists()) File(path) else tmp
+                        if (!src.exists()) {
+                            toast("Enregistrement MHTML impossible")
+                            return@post
+                        }
+                        val out = appContext.contentResolver.openOutputStream(uri)
+                        if (out == null) {
+                            toast("Enregistrement impossible")
+                            return@post
+                        }
+                        src.inputStream().use { input -> out.use { o -> input.copyTo(o) } }
+                        toast("Page enregistrée en MHTML")
+                        if (src != tmp) runCatching { src.delete() }
+                        runCatching { tmp.delete() }
+                    } catch (e: Exception) {
+                        toast("Enregistrement impossible : ${e.message ?: "erreur"}")
+                    }
+                }
+            })
+        } catch (e: Exception) {
+            toast("Enregistrement MHTML impossible : ${e.message ?: "erreur"}")
+        }
+    }
+
+    private fun prepareDmImage(uri: Uri): ByteArray? {
+        return try {
+            val resolver = appContext.contentResolver
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            var sample = 1
+            val maxSrc = maxOf(bounds.outWidth, bounds.outHeight)
+            while (maxSrc / sample > 600) sample *= 2
+            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+            val bmp = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) } ?: return null
+            val maxDim = 300
+            val scale = minOf(1f, maxDim.toFloat() / maxOf(bmp.width, bmp.height))
+            val outBmp = if (scale < 1f && bmp.width > 0 && bmp.height > 0) {
+                Bitmap.createScaledBitmap(
+                    bmp,
+                    (bmp.width * scale).toInt().coerceAtLeast(1),
+                    (bmp.height * scale).toInt().coerceAtLeast(1),
+                    true,
+                )
+            } else bmp
+            val bos = ByteArrayOutputStream()
+            outBmp.compress(Bitmap.CompressFormat.PNG, 100, bos)
+            bos.toByteArray()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private data class ImageDmOutcome(val status: String, val ok: Boolean, val labels: Map<String, String>)
+
+    /**
+     * Envoie une image réduite (max 300 px, PNG) sur Blossom (auth NIP-24242 avec la clé du
+     * profil actif) puis envoie un message privé contenant le lien Blossom (+ légende éventuelle).
+     */
+    fun attachImageToDm(peerInput: String, imageUri: Uri, caption: String): Boolean {
+        if (dmSending) return false
+        val peerPub = try {
+            Bech32.pubhexFromAny(peerInput)
+        } catch (_: Exception) {
+            toast("Destinataire invalide")
+            return false
+        }
+        val ident = activeIdentityOrNull() ?: run {
+            toast("Mode anonyme : choisissez un profil pour envoyer")
+            return false
+        }
+        val priv = identityStore.privateKeyHex(ident.id) ?: run {
+            toast("Clé privée indisponible (lecture seule)")
+            return false
+        }
+        dmSending = true
+        dmStatus = "Préparation de l'image…"
+        scope.launch {
+            try {
+                val outcome = withContext(Dispatchers.IO) {
+                    val bytes = prepareDmImage(imageUri)
+                        ?: return@withContext ImageDmOutcome("Image illisible ou format non supporté", false, emptyMap())
+                    val up = Blossom.upload(
+                        settings.blossom_server_url, bytes, "private-browser-dm.png", "image/png",
+                        priv, ident.pubkeyHex,
+                    )
+                    if (!up.ok) {
+                        return@withContext ImageDmOutcome("Blossom : ${up.message}", false, emptyMap())
+                    }
+                    val msg = caption.trim().let { if (it.isEmpty()) up.url else it + "\n\n" + up.url }
+                    val res = sendDmBlocking(ident, priv, peerPub, msg)
+                    ImageDmOutcome(
+                        if (res.ok) "Image envoyée (Blossom) — ${res.status}" else "Image sur Blossom mais ${res.status}",
+                        res.ok,
+                        res.labels,
+                    )
+                }
+                profileLabels.putAll(outcome.labels)
+                dmStatus = outcome.status
+                if (outcome.ok) {
+                    dmSelectedPeer = peerPub
+                    dmPeers.clear()
+                    dmPeers.addAll(withContext(Dispatchers.IO) { nostrStore.listDmPeers() })
+                    val msgs = withContext(Dispatchers.IO) { nostrStore.listDms(peerPub) }
+                    dmMessages.clear()
+                    dmMessages.addAll(msgs)
+                    toast("Image envoyée")
+                } else {
+                    toast(outcome.status.take(140))
+                }
+            } catch (e: Exception) {
+                dmStatus = "Envoi de l'image impossible : ${e.message ?: "erreur"}"
+                toast("Envoi de l'image impossible")
+            } finally {
+                dmSending = false
+            }
+        }
+        return true
     }
 
     // -------------------------------------------------- écrire à ProAppli

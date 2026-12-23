@@ -2,6 +2,8 @@ package com.proappli.browser.ui
 
 import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -257,6 +259,9 @@ private fun AddressBar(controller: BrowserController, active: TabState?) {
     val focusManager = LocalFocusManager.current
     var text by remember { mutableStateOf("") }
     var menuOpen by remember { mutableStateOf(false) }
+    val mhtmlLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("multipart/related")) { uri ->
+        if (uri != null) controller.exportCurrentPageMhtml(uri)
+    }
 
     fun displayUrl(tab: TabState?): String = when {
         tab == null -> ""
@@ -330,12 +335,41 @@ private fun AddressBar(controller: BrowserController, active: TabState?) {
                     onClick = { menuOpen = false; controller.newTab(isPrivate = true) },
                 )
                 HorizontalDivider()
-                if (active?.internal == null) {
+                if (webMode) {
                     val bookmarked = controller.isCurrentBookmarked()
                     DropdownMenuItem(
                         text = { Text(if (bookmarked) "Retirer des favoris" else "Ajouter aux favoris") },
                         onClick = { menuOpen = false; controller.toggleBookmarkCurrent() },
                     )
+                    DropdownMenuItem(
+                        text = { Text("Partager…") },
+                        onClick = { menuOpen = false; controller.shareCurrentPage() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Copier le lien") },
+                        onClick = { menuOpen = false; controller.copyCurrentLink() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Partager sur Nostr") },
+                        onClick = { menuOpen = false; controller.shareCurrentPageOnNostr() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Imprimer / Enregistrer en PDF…") },
+                        onClick = { menuOpen = false; controller.printCurrentPage() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Enregistrer la page (.mhtml)…") },
+                        onClick = {
+                            menuOpen = false
+                            val base = (active?.title ?: "page")
+                                .replace(Regex("[^A-Za-z0-9._-]+"), "_")
+                                .trim('_')
+                                .take(40)
+                                .ifEmpty { "page" }
+                            mhtmlLauncher.launch("$base.mhtml")
+                        },
+                    )
+                    HorizontalDivider()
                 }
                 DropdownMenuItem(
                     text = { Text("Plein écran") },

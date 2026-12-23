@@ -42,6 +42,7 @@ data class BrowserSettings(
     val update_dismissed: String = "",
     val donation_lud16: String = "proappli@blink.sv",
     val donation_npub: String = "npub1jj9cn042kzz3gczm4k6j9awzl448xzprj6jnmyq9wawxzuyqz5rsh4rp34",
+    val blossom_server_url: String = "https://blossom.primal.net",
 ) {
     val strict: Boolean get() = protection_level == "strict"
     val blockingActive: Boolean get() = adblock_enabled && protection_level != "off"
@@ -78,6 +79,8 @@ class SettingsStore(private val file: File) {
                 update_dismissed = o.optString("update_dismissed", d.update_dismissed),
                 donation_lud16 = o.optString("donation_lud16", d.donation_lud16),
                 donation_npub = o.optString("donation_npub", d.donation_npub),
+                blossom_server_url = o.optString("blossom_server_url", d.blossom_server_url)
+                    .ifBlank { d.blossom_server_url },
             )
         } catch (_: Exception) {
             BrowserSettings()
@@ -112,6 +115,7 @@ class SettingsStore(private val file: File) {
         o.put("update_dismissed", s.update_dismissed)
         o.put("donation_lud16", s.donation_lud16)
         o.put("donation_npub", s.donation_npub)
+        o.put("blossom_server_url", s.blossom_server_url)
         file.writeText(o.toString(2) + "\n", Charsets.UTF_8)
     }
 }

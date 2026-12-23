@@ -1,5 +1,7 @@
 package com.proappli.browser.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -41,6 +43,12 @@ fun DmScreen(controller: BrowserController) {
     val selected = controller.dmSelectedPeer
     var newPeer by remember { mutableStateOf("") }
     var text by remember { mutableStateOf("") }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        val peer = controller.dmSelectedPeer
+        if (uri != null && peer != null) {
+            if (controller.attachImageToDm(peer, uri, text)) text = ""
+        }
+    }
 
     LaunchedEffect(Unit) {
         if (controller.dmPeers.isEmpty() && !controller.dmLoading) controller.loadDmPeers()
@@ -212,13 +220,27 @@ fun DmScreen(controller: BrowserController) {
                     maxLines = 5,
                 )
                 Spacer(Modifier.height(6.dp))
-                Button(
-                    onClick = {
-                        if (controller.sendDm(selected, text)) text = ""
-                    },
-                    enabled = text.isNotBlank() && !controller.dmSending && controller.identityCanSign(active),
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (controller.dmSending) "Envoi…" else "Envoyer") }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { imagePicker.launch("image/*") },
+                        enabled = !controller.dmSending && controller.identityCanSign(active),
+                        modifier = Modifier.weight(1f),
+                    ) { Text("📷 Image") }
+                    Button(
+                        onClick = {
+                            if (controller.sendDm(selected, text)) text = ""
+                        },
+                        enabled = text.isNotBlank() && !controller.dmSending && controller.identityCanSign(active),
+                        modifier = Modifier.weight(1f),
+                    ) { Text(if (controller.dmSending) "Envoi…" else "Envoyer") }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Image : réduite à 300 px max et envoyée sur Blossom (${controller.settings.blossom_server_url}) " +
+                        "avec votre clé Nostr ; le lien public est ajouté au message.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 
