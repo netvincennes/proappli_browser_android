@@ -1,0 +1,185 @@
+package com.proappli.browser.data
+
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+data class GeoPlace(
+    val name: String,
+    val country: String = "",
+    val admin1: String = "",
+    val latitude: Double,
+    val longitude: Double,
+) {
+    val label: String
+        get() = listOf(name, admin1, country).filter { it.isNotBlank() }.distinct().joinToString(", ")
+}
+
+data class DailyWeather(
+    val date: String,
+    val code: Int,
+    val tMax: Double?,
+    val tMin: Double?,
+    val precip: Int?,
+)
+
+data class HourlyWeather(val time: String, val temp: Double?, val precip: Int?)
+
+/**
+ * Météo locale via Open-Meteo (miroir de core/weather.py) : aucune géolocalisation automatique,
+ * la ville est choisie manuellement ; les préférences vont dans profiles/default/weather.json
+ * (mêmes clés que le bureau : query, label, latitude, longitude, resolved_query).
+ */
+object Weather {
+    private const val UA = "PrivateBrowser-Android/0.7 (local; contact: none)"
+    private const val GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search"
+    private const val FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+    private const val AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
+
+    private fun getJson(url: String, timeoutMs: Int = 10000): JSONObject {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = timeoutMs
+            readTimeout = timeoutMs
+            requestMethod = "GET"
+            setRequestProperty("User-Agent", UA)
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            val code = conn.responseCode
+            val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            if (code !in 200..299) throw IllegalStateException("Open-Meteo a répondu $code")
+            if (text.length > 1024 * 1024) throw IllegalStateException("Réponse météo trop volumineuse")
+            return JSONObject(text)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    fun geocode(query: String, count: Int = 5): List<GeoPlace> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        val url = "$GEOCODE_URL?name=${URLEncoder.encode(q, "UTF-8")}&count=$count&language=fr&format=json"
+        val o = getJson(url)
+        val arr = o.optJSONArray("results") ?: return emptyList()
+        val out = ArrayList<GeoPlace>()
+        for (i in 0 until arr.length()) {
+            val r = arr.optJSONObject(i) ?: continue
+            val lat = r.optDouble("latitude", Double.NaN)
+            val lon = r.optDouble("longitude", Double.NaN)
+            if (lat.isNaN() || lon.isNaN()) continue
+            out.add(
+                GeoPlace(
+                    name = r.optString("name"),
+                    country = r.optString("country"),
+                    admin1 = r.optString("admin1", ""),
+                    latitude = lat,
+                    longitude = lon,
+                )
+            )
+        }
+        return out
+    }
+
+    fun fetchSnapshot(lat: Double, lon: Double, label: String): JSONObject {
+        val forecastUrl = "$FORECAST_URL?latitude=$lat&longitude=$lon" +
+            "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m" +
+            "&hourly=temperature_2m,precipitation_probability" +
+            "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
+            "&timezone=auto&forecast_days=7"
+        val forecast = getJson(forecastUrl)
+        var air = JSONObject()
+        try {
+            air = getJson("$AIR_URL?latitude=$lat&longitude=$lon&current=european_aqi")
+        } catch (_: Exception) {
+        }
+        return JSONObject()
+            .put("latitude", lat)
+            .put("longitude", lon)
+            .put("label", label)
+            .put("forecast", forecast)
+            .put("air", air)
+            .put("ts", System.currentTimeMillis() / 1000)
+    }
+
+    fun weatherLabel(code: Int): Pair<String, String> = when (code) {
+        0 -> "Dégagé" to "☀️"
+        1 -> "Principalement dégagé" to "🌤️"
+        2 -> "Partiellement nuageux" to "⛅"
+        3 -> "Couvert" to "☁️"
+        45, 48 -> "Brouillard" to "🌫️"
+        51, 53, 55 -> "Bruine" to "🌦️"
+        56, 57, 66, 67 -> "Pluie verglaçante" to "🌧️"
+        61, 63, 65 -> "Pluie" to "🌧️"
+        71, 73, 75, 77 -> "Neige" to "🌨️"
+        80, 81 -> "Averses" to "🌦️"
+        82 -> "Averses fortes" to "⛈️"
+        85, 86 -> "Averses de neige" to "🌨️"
+        95, 96, 99 -> "Orage" to "⛈️"
+        else -> "Conditions inconnues" to "🌡️"
+    }
+
+    fun aqiLabel(aqi: Int?): String = when {
+        aqi == null -> ""
+        aqi <= 20 -> "Bon"
+        aqi <= 40 -> "Correct"
+        aqi <= 60 -> "Moyen"
+        aqi <= 80 -> "Médiocre"
+        aqi <= 100 -> "Mauvais"
+        else -> "Très mauvais"
+    }
+
+    fun dailyRows(forecast: JSONObject): List<DailyWeather> {
+        val d = forecast.optJSONObject("daily") ?: return emptyList()
+        val times = d.optJSONArray("time") ?: return emptyList()
+        val codes = d.optJSONArray("weather_code")
+        val tmax = d.optJSONArray("temperature_2m_max")
+        val tmin = d.optJSONArray("temperature_2m_min")
+        val prec = d.optJSONArray("precipitation_probability_max")
+        val out = ArrayList<DailyWeather>()
+        for (i in 0 until times.length()) {
+            out.add(
+                DailyWeather(
+                    date = times.optString(i),
+                    code = codes?.optInt(i, -1) ?: -1,
+                    tMax = tmax?.optDouble(i, Double.NaN)?.takeUnless { it.isNaN() },
+                    tMin = tmin?.optDouble(i, Double.NaN)?.takeUnless { it.isNaN() },
+                    precip = prec?.optInt(i, -1)?.takeIf { it >= 0 },
+                )
+            )
+        }
+        return out
+    }
+
+    fun hourlyRows(forecast: JSONObject, hours: Int = 12): List<HourlyWeather> {
+        val h = forecast.optJSONObject("hourly") ?: return emptyList()
+        val times = h.optJSONArray("time") ?: return emptyList()
+        val temps = h.optJSONArray("temperature_2m")
+        val precs = h.optJSONArray("precipitation_probability")
+        val currentTime = forecast.optJSONObject("current")?.optString("time") ?: ""
+        var start = 0
+        if (currentTime.isNotEmpty()) {
+            val target = currentTime.take(13) + ":00"
+            for (i in 0 until times.length()) {
+                if (times.optString(i) == target) {
+                    start = i
+                    break
+                }
+            }
+        }
+        val out = ArrayList<HourlyWeather>()
+        var i = start
+        while (i < minOf(start + hours, times.length())) {
+            out.add(
+                HourlyWeather(
+                    time = times.optString(i),
+                    temp = temps?.optDouble(i, Double.NaN)?.takeUnless { it.isNaN() },
+                    precip = precs?.optInt(i, -1)?.takeIf { it >= 0 },
+                )
+            )
+            i++
+        }
+        return out
+    }
+}

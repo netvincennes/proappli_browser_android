@@ -1,0 +1,14 @@
+[
+ {
+  "name": "FranceSoir",
+  "url": "https://www.francesoir.fr/rss.xml"
+ },
+ {
+  "name": "Epoch Times (FR)",
+  "url": "https://www.epochtimes.fr/feed/"
+ },
+ {
+  "name": "Epoch Times (EN - World)",
+  "url": "https://www.theepochtimes.com/world/feed"
+ }
+]

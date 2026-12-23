@@ -39,6 +39,12 @@ import android.webkit.WebViewClient
 import android.webkit.WebViewDatabase
 import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -61,6 +67,9 @@ import com.proappli.browser.data.BrowserSettings
 import com.proappli.browser.data.Contact
 import com.proappli.browser.data.DmMessage
 import com.proappli.browser.data.DmPeer
+import com.proappli.browser.data.FeedSource
+import com.proappli.browser.data.Feeds
+import com.proappli.browser.data.GeoPlace
 import com.proappli.browser.data.HistoryEntry
 import com.proappli.browser.data.HistoryStore
 import com.proappli.browser.data.ImportResult
@@ -68,11 +77,15 @@ import com.proappli.browser.data.Login
 import com.proappli.browser.data.NostrEvents
 import com.proappli.browser.data.NostrRelayClient
 import com.proappli.browser.data.NostrStore
+import com.proappli.browser.data.NewsArticle
 import com.proappli.browser.data.PasswordStore
 import com.proappli.browser.data.PasswordsScript
 import com.proappli.browser.data.PreparedZap
 import com.proappli.browser.data.Privacy
+import com.proappli.browser.data.RadioStation
+import com.proappli.browser.data.RadiosCatalog
 import com.proappli.browser.data.SettingsStore
+import com.proappli.browser.data.Weather
 import com.proappli.browser.data.UpdateException
 import com.proappli.browser.data.UpdateFileInfo
 import com.proappli.browser.data.UpdateInfo
@@ -109,7 +122,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 
-enum class InternalPage { HOME, PLAY, ZAPS, FEED, DM, CONTACTS, PASSWORDS, UPDATE, DNS, ABOUT, BOOKMARKS, HISTORY, SETTINGS, NOSTR, UNAVAILABLE }
+enum class InternalPage { HOME, PLAY, ZAPS, FEED, DM, CONTACTS, PASSWORDS, WEATHER, MUSIC, NEWS, UPDATE, DNS, ABOUT, BOOKMARKS, HISTORY, SETTINGS, NOSTR, UNAVAILABLE }
 
 data class PrivateDnsState(val supported: Boolean, val active: Boolean, val serverName: String?)
 
@@ -277,6 +290,37 @@ class BrowserController(val activity: Activity) {
     var passwordPrompt by mutableStateOf<PasswordPrompt?>(null)
         private set
 
+    // ---- pages de contenu : météo, radios, actualités ----
+    val weatherPresets = mutableStateListOf<GeoPlace>()
+    val weatherPlaces = mutableStateListOf<GeoPlace>()
+    var weatherCityLabel by mutableStateOf("")
+        private set
+    var weatherSnapshot by mutableStateOf<JSONObject?>(null)
+        private set
+    var weatherLoading by mutableStateOf(false)
+        private set
+    var weatherError by mutableStateOf<String?>(null)
+        private set
+    private var weatherLat: Double? = null
+    private var weatherLon: Double? = null
+
+    val radios = mutableStateListOf<RadioStation>()
+    var radioPlayingUrl by mutableStateOf<String?>(null)
+        private set
+    var radioPlayingName by mutableStateOf<String?>(null)
+        private set
+    var radioStatus by mutableStateOf<String?>(null)
+        private set
+    private var exoPlayer: ExoPlayer? = null
+
+    val newsCatalog = mutableStateListOf<FeedSource>()
+    val newsFeeds = mutableStateListOf<FeedSource>()
+    val newsArticles = mutableStateListOf<NewsArticle>()
+    var newsLoading by mutableStateOf(false)
+        private set
+    var newsStatus by mutableStateOf<String?>(null)
+        private set
+
     // ---- état Compose ----
     val tabs = mutableStateListOf<TabState>()
     var activeTabId by mutableStateOf(-1L)
@@ -357,6 +401,9 @@ class BrowserController(val activity: Activity) {
         InternalPage.HOME -> "Accueil"
         InternalPage.PLAY -> "Jeux"
         InternalPage.PASSWORDS -> "Mots de passe"
+        InternalPage.WEATHER -> "Météo"
+        InternalPage.MUSIC -> "Radios"
+        InternalPage.NEWS -> "Actualités"
         InternalPage.ZAPS -> "Zaps"
         InternalPage.FEED -> "Fil public"
         InternalPage.DM -> "Messages privés"
@@ -600,6 +647,9 @@ class BrowserController(val activity: Activity) {
             clean == "pb://home" || clean.startsWith("pb://home?") -> page = InternalPage.HOME
             clean == "pb://play" || clean.startsWith("pb://play?") || clean.startsWith("pb://play/") -> page = InternalPage.PLAY
             clean == "pb://passwords" || clean.startsWith("pb://passwords?") -> page = InternalPage.PASSWORDS
+            clean == "pb://weather" || clean.startsWith("pb://weather?") -> page = InternalPage.WEATHER
+            clean == "pb://music" || clean.startsWith("pb://music?") -> page = InternalPage.MUSIC
+            clean == "pb://news" || clean.startsWith("pb://news?") -> page = InternalPage.NEWS
             clean == "pb://zaps" || clean.startsWith("pb://zaps?") || clean == "pb:zaps" || clean.startsWith("pb:zaps?") -> page = InternalPage.ZAPS
             clean == "pb://feed" || clean.startsWith("pb://feed?") -> page = InternalPage.FEED
             clean == "pb://dm" || clean.startsWith("pb://dm?") -> page = InternalPage.DM
@@ -635,6 +685,9 @@ class BrowserController(val activity: Activity) {
         if (page == InternalPage.DM) loadDmPeers()
         if (page == InternalPage.CONTACTS) loadContacts()
         if (page == InternalPage.PASSWORDS) refreshPasswords()
+        if (page == InternalPage.WEATHER) openWeather()
+        if (page == InternalPage.MUSIC) loadRadios()
+        if (page == InternalPage.NEWS) openNews()
     }
 
     fun goHome() = openInternal(activeTabId, "pb://home")
@@ -1820,6 +1873,283 @@ class BrowserController(val activity: Activity) {
         } finally {
             conn.disconnect()
         }
+    }
+
+    // ------------------------------------------ pages de contenu : météo, radios, news
+
+    private val weatherPrefsFile: File get() = File(paths.profileDir, "weather.json")
+    private val radiosFile: File get() = File(paths.profileDir, "radios.json")
+    private val feedsFile: File get() = File(paths.profileDir, "feeds.json")
+
+    private fun loadWeatherPrefs() {
+        if (weatherPresets.isEmpty()) {
+            try {
+                val text = appContext.assets.open("weather_cities.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val arr = JSONArray(text)
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val lat = o.optDouble("latitude", Double.NaN)
+                    val lon = o.optDouble("longitude", Double.NaN)
+                    if (lat.isNaN() || lon.isNaN()) continue
+                    weatherPresets.add(GeoPlace(name = o.optString("name"), latitude = lat, longitude = lon))
+                }
+            } catch (_: Exception) {
+            }
+        }
+        try {
+            if (weatherPrefsFile.exists()) {
+                val o = JSONObject(weatherPrefsFile.readText(Charsets.UTF_8))
+                weatherLat = if (o.has("latitude") && !o.isNull("latitude")) o.optDouble("latitude").takeUnless { it.isNaN() } else null
+                weatherLon = if (o.has("longitude") && !o.isNull("longitude")) o.optDouble("longitude").takeUnless { it.isNaN() } else null
+                val savedLabel = o.optString("label", "")
+                if (savedLabel.isNotEmpty()) weatherCityLabel = savedLabel
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun saveWeatherPrefs(query: String, label: String, lat: Double, lon: Double) {
+        try {
+            val o = JSONObject()
+                .put("query", query)
+                .put("label", label)
+                .put("latitude", lat)
+                .put("longitude", lon)
+                .put("resolved_query", query)
+            weatherPrefsFile.writeText(o.toString(2) + "\n", Charsets.UTF_8)
+        } catch (_: Exception) {
+        }
+    }
+
+    fun openWeather() {
+        loadWeatherPrefs()
+        if (weatherLat != null && weatherLon != null) refreshWeather()
+    }
+
+    fun searchWeather(query: String) {
+        val q = query.trim()
+        if (q.isEmpty()) return
+        weatherPlaces.clear()
+        weatherError = null
+        scope.launch {
+            weatherLoading = true
+            try {
+                val res = withContext(Dispatchers.IO) { Weather.geocode(q) }
+                weatherPlaces.clear()
+                weatherPlaces.addAll(res)
+                if (res.isEmpty()) weatherError = "Aucune ville trouvée pour « $q »."
+            } catch (e: Exception) {
+                weatherError = e.message ?: "Recherche impossible"
+            } finally {
+                weatherLoading = false
+            }
+        }
+    }
+
+    fun chooseWeatherPlace(place: GeoPlace) {
+        weatherLat = place.latitude
+        weatherLon = place.longitude
+        weatherCityLabel = place.label
+        weatherPlaces.clear()
+        saveWeatherPrefs(place.name, place.label, place.latitude, place.longitude)
+        refreshWeather()
+    }
+
+    fun refreshWeather() {
+        val lat = weatherLat ?: run {
+            weatherError = "Choisissez une ville."
+            return
+        }
+        val lon = weatherLon ?: return
+        if (weatherLoading) return
+        weatherLoading = true
+        weatherError = null
+        val label = weatherCityLabel
+        scope.launch {
+            try {
+                val snap = withContext(Dispatchers.IO) { Weather.fetchSnapshot(lat, lon, label) }
+                weatherSnapshot = snap
+            } catch (e: Exception) {
+                weatherError = e.message ?: "Météo indisponible (Open-Meteo injoignable)"
+            } finally {
+                weatherLoading = false
+            }
+        }
+    }
+
+    // ---- radios web (presets du bureau + radios personnelles) ----
+
+    fun loadRadios() {
+        val presets = RadiosCatalog.loadPresets(appContext)
+        val stored = RadiosCatalog.loadStored(radiosFile)
+        val favoriteUrls = stored.filter { it.favorite }.map { it.url }.toSet()
+        val result = ArrayList<RadioStation>()
+        for (p in presets) result.add(p.copy(favorite = p.url in favoriteUrls))
+        for (s in stored) {
+            if (result.none { it.url == s.url }) result.add(s.copy(custom = true, favorite = true))
+        }
+        result.sortWith(compareByDescending<RadioStation> { it.favorite }.thenBy { it.name.lowercase() })
+        radios.clear()
+        radios.addAll(result)
+    }
+
+    private fun persistRadios() {
+        RadiosCatalog.saveStored(radiosFile, radios.filter { it.favorite || it.custom })
+    }
+
+    fun toggleRadioFavorite(station: RadioStation) {
+        val idx = radios.indexOfFirst { it.url == station.url }
+        if (idx < 0) return
+        radios[idx] = radios[idx].copy(favorite = !radios[idx].favorite)
+        persistRadios()
+    }
+
+    fun addCustomRadio(name: String, url: String): Boolean {
+        val u = url.trim()
+        if (!u.startsWith("http://") && !u.startsWith("https://")) {
+            toast("Adresse de flux invalide (http:// ou https://)")
+            return false
+        }
+        if (radios.any { it.url == u }) {
+            toast("Cette radio est déjà dans la liste")
+            return false
+        }
+        val label = name.trim().ifEmpty { u.substringAfter("://").substringBefore("/") }
+        radios.add(0, RadioStation(label, u, "", favorite = true, custom = true))
+        persistRadios()
+        toast("Radio ajoutée")
+        return true
+    }
+
+    fun removeCustomRadio(url: String) {
+        if (radioPlayingUrl == url) stopRadio()
+        radios.removeAll { it.url == url && it.custom }
+        persistRadios()
+        toast("Radio retirée")
+    }
+
+    fun toggleRadioPlay(station: RadioStation) {
+        if (radioPlayingUrl == station.url) stopRadio() else playRadio(station)
+    }
+
+    fun playRadio(station: RadioStation) {
+        try {
+            val player = exoPlayer ?: ExoPlayer.Builder(appContext).build().also { p ->
+                exoPlayer = p
+                p.addListener(object : Player.Listener {
+                    override fun onPlaybackStateChanged(state: Int) {
+                        when (state) {
+                            Player.STATE_BUFFERING -> radioStatus = "Mise en mémoire…"
+                            Player.STATE_READY -> radioStatus = null
+                            Player.STATE_ENDED -> stopRadio()
+                        }
+                    }
+
+                    override fun onPlayerError(error: PlaybackException) {
+                        radioStatus = "Lecture impossible : ${error.errorCodeName}"
+                        radioPlayingUrl = null
+                        radioPlayingName = null
+                    }
+                })
+            }
+            player.setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
+                true,
+            )
+            player.setMediaItem(MediaItem.fromUri(station.url))
+            player.prepare()
+            player.play()
+            radioPlayingUrl = station.url
+            radioPlayingName = station.name
+            radioStatus = "Mise en mémoire…"
+        } catch (e: Exception) {
+            radioStatus = "Lecture impossible : ${e.message ?: "erreur"}"
+            toast(radioStatus!!)
+        }
+    }
+
+    fun stopRadio() {
+        try {
+            exoPlayer?.stop()
+            exoPlayer?.clearMediaItems()
+        } catch (_: Exception) {
+        }
+        radioPlayingUrl = null
+        radioPlayingName = null
+        radioStatus = null
+    }
+
+    // ---- actualités RSS / Atom ----
+
+    fun openNews() {
+        if (newsCatalog.isEmpty()) newsCatalog.addAll(Feeds.loadCatalog(appContext))
+        val defaults = Feeds.defaultFeeds(appContext)
+        val list = Feeds.loadSubscribed(feedsFile, defaults)
+        if (!feedsFile.exists()) Feeds.saveSubscribed(feedsFile, list)
+        newsFeeds.clear()
+        newsFeeds.addAll(list)
+        refreshNews()
+    }
+
+    fun refreshNews() {
+        if (newsLoading) return
+        if (newsFeeds.isEmpty()) {
+            newsStatus = "Aucun flux RSS abonné."
+            return
+        }
+        newsLoading = true
+        newsStatus = "Chargement des flux…"
+        val feeds = newsFeeds.toList()
+        scope.launch {
+            val res = withContext(Dispatchers.IO) {
+                val out = ArrayList<NewsArticle>()
+                var errors = 0
+                for (f in feeds) {
+                    try {
+                        for ((t, u) in Feeds.fetchFeed(f.url, 8)) {
+                            out.add(NewsArticle(t, u, f.name.ifBlank { f.url }))
+                        }
+                    } catch (_: Exception) {
+                        errors++
+                    }
+                }
+                out to errors
+            }
+            newsArticles.clear()
+            newsArticles.addAll(res.first)
+            newsLoading = false
+            newsStatus = when {
+                res.first.isEmpty() -> "Aucun article reçu (${res.second} flux en échec)"
+                res.second > 0 -> "${res.first.size} article(s) — ${res.second} flux injoignable(s)"
+                else -> "${res.first.size} article(s) depuis ${feeds.size} flux"
+            }
+        }
+    }
+
+    fun addNewsFeed(name: String, url: String): Boolean {
+        val u = url.trim()
+        if (!u.startsWith("http://") && !u.startsWith("https://")) {
+            toast("Adresse de flux invalide (http:// ou https://)")
+            return false
+        }
+        if (newsFeeds.any { it.url.equals(u, true) }) {
+            toast("Flux déjà abonné")
+            return false
+        }
+        newsFeeds.add(FeedSource(name.trim().ifEmpty { u }, u))
+        Feeds.saveSubscribed(feedsFile, newsFeeds)
+        toast("Flux ajouté")
+        refreshNews()
+        return true
+    }
+
+    fun removeNewsFeed(url: String) {
+        val defaults = Feeds.defaultFeeds(appContext)
+        val remaining = newsFeeds.filterNot { it.url == url }
+        newsFeeds.clear()
+        newsFeeds.addAll(remaining.ifEmpty { defaults })
+        Feeds.saveSubscribed(feedsFile, newsFeeds)
+        refreshNews()
     }
 
     // ------------------------------------------------------------- DNS privé
@@ -3049,6 +3379,11 @@ class BrowserController(val activity: Activity) {
     fun destroy() {
         try {
             if (settings.clean_on_exit) doClearBrowsingData()
+        } catch (_: Exception) {
+        }
+        try {
+            exoPlayer?.release()
+            exoPlayer = null
         } catch (_: Exception) {
         }
         scope.cancel()

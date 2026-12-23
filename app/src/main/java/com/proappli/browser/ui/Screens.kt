@@ -181,6 +181,28 @@ fun HomeScreen(controller: BrowserController) {
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
+                onClick = { controller.openInternal(controller.activeTabId, "pb://weather") },
+                modifier = Modifier.weight(1f),
+            ) { Text("Météo") }
+            OutlinedButton(
+                onClick = { controller.openInternal(controller.activeTabId, "pb://music") },
+                modifier = Modifier.weight(1f),
+            ) { Text("Radios") }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = { controller.openInternal(controller.activeTabId, "pb://news") },
+                modifier = Modifier.weight(1f),
+            ) { Text("Actualités") }
+            OutlinedButton(
+                onClick = { controller.openInternal(controller.activeTabId, "pb://passwords") },
+                modifier = Modifier.weight(1f),
+            ) { Text("Mots de passe") }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
                 onClick = { controller.openInternal(controller.activeTabId, "pb://history") },
                 modifier = Modifier.weight(1f),
             ) { Text("Historique") }

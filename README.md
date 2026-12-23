@@ -1,11 +1,17 @@
 # ProAppli Private Browser — Android (com.proappli.browser)
 
-Version Android **0.6.0** du navigateur libre et local-first de ProAppli.
+Version Android **0.7.0** du navigateur libre et local-first de ProAppli.
 Application Kotlin/Compose avec **Android System WebView** (Chromium), **Nostr (NIP-07, relais, fil, messages privés, contacts)** et **zaps Lightning**.
 
 - Paquet : `com.proappli.browser` — libellé : « Private Browser »
 - Licence : GPL-3.0-or-later (voir LICENSE ; la partie serveur `proappli.com` est AGPL-3.0-or-later)
 - Signature release : clé officielle Proappli (`~/.android/proappli-release.keystore`), même certificat que Talk.
+
+## Nouveautés 0.7.0
+
+- **`pb://weather`** : météo Open-Meteo (sans clé, sans GPS) — recherche de ville (géocodage Open-Meteo), villes prédéfinies, météo actuelle, prévisions 7 jours, prochaines heures, qualité de l'air (EAQI) ; préférences `profiles/default/weather.json` comme le bureau.
+- **`pb://music`** : webradios — 115 presets du bureau (`assets/radios_presets.json`), favoris ★, radios personnelles, lecture via ExoPlayer (media3, HLS inclus) en avant-plan, `profiles/default/radios.json`.
+- **`pb://news`** : actualités RSS/Atom — catalogue du bureau (`assets/feeds_catalog.json`), abonnements dans `profiles/default/feeds.json` (défauts du bureau), lecture des articles dans un onglet, flux personnalisé.
 
 ## Nouveautés 0.6.0
 
