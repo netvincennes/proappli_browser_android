@@ -43,7 +43,17 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
+      - name: SDK Android (plateforme 35)
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "sdk.dir=$SDK" > local.properties
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          if [ ! -d "$SDK/platforms/android-35" ]; then
+            SDKM=$(command -v sdkmanager || ls "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)
+            yes | "$SDKM" --sdk_root="$SDK" --licenses >/dev/null 2>&1 || true
+            "$SDKM" --sdk_root="$SDK" "platforms;android-35" "build-tools;35.0.0"
+          fi
+          ls "$SDK/platforms" | head -5
 
       - uses: gradle/actions/setup-gradle@v4
 
