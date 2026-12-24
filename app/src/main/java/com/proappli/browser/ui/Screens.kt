@@ -190,6 +190,11 @@ fun HomeScreen(controller: BrowserController) {
             ) { Text("Radios") }
         }
         Spacer(Modifier.height(6.dp))
+        OutlinedButton(
+            onClick = { controller.openInternal(controller.activeTabId, "pb://books") },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Livres à lire ou à écouter") }
+        Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = { controller.openInternal(controller.activeTabId, "pb://news") },

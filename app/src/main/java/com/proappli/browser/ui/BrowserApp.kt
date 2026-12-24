@@ -111,6 +111,7 @@ fun BrowserApp(controller: BrowserController) {
                     InternalPage.WEATHER -> WeatherScreen(controller)
                     InternalPage.MUSIC -> MusicScreen(controller)
                     InternalPage.NEWS -> NewsScreen(controller)
+                    InternalPage.BOOKS -> BooksScreen(controller)
                     InternalPage.UPDATE -> UpdateScreen(controller)
                     InternalPage.DNS -> DnsScreen(controller)
                     InternalPage.ABOUT -> AboutScreen(controller)
@@ -415,6 +416,10 @@ private fun AddressBar(controller: BrowserController, active: TabState?) {
                 DropdownMenuItem(
                     text = { Text("Actualités (pb://news)") },
                     onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://news") },
+                )
+                DropdownMenuItem(
+                    text = { Text("Livres (pb://books)") },
+                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://books") },
                 )
                 DropdownMenuItem(
                     text = { Text("Favoris") },

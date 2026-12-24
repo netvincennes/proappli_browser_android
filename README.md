@@ -1,11 +1,18 @@
 # ProAppli Private Browser — Android (com.proappli.browser)
 
-Version Android **0.8.0** du navigateur libre et local-first de ProAppli.
+Version Android **0.9.0** du navigateur libre et local-first de ProAppli.
 Application Kotlin/Compose avec **Android System WebView** (Chromium), **Nostr (NIP-07, relais, fil, messages privés, contacts)** et **zaps Lightning**.
 
 - Paquet : `com.proappli.browser` — libellé : « Private Browser »
 - Licence : GPL-3.0-or-later (voir LICENSE ; la partie serveur `proappli.com` est AGPL-3.0-or-later)
 - Signature release : clé officielle Proappli (`~/.android/proappli-release.keystore`), même certificat que Talk.
+
+## Nouveautés 0.9.0
+
+- **Livres `pb://books`** (accueil, menu ⋮) : recherche dans les catalogues libres (Projet Gutenberg, Wikisource, Internet Archive), téléchargement et lecture ; liens vers Amazon, Fnac, Kobo, Les Libraires, Gallica, Google Livres, WorldCat et ProAppli (rien n'est envoyé avant de toucher un bouton).
+- **Bibliothèque** `profiles/default/books/` au même format que le bureau : favoris, reprise de la lecture, ajout d'un fichier EPUB ou TXT de l'appareil. Un EPUB téléchargé sur un site en `https://` y est aussi ajouté (jamais depuis un onglet privé). DRM refusé.
+- **Lecture** : sommaire, taille du texte, lecture à voix haute avec la voix installée sur l'appareil ; titres et boutons nommés pour TalkBack.
+- Pas encore sur Android : dossiers, images des livres, impression, traduction et IA, page des fichiers texte du bureau.
 
 ## Nouveautés 0.8.0
 

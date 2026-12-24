@@ -125,7 +125,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 
-enum class InternalPage { HOME, PLAY, ZAPS, FEED, DM, CONTACTS, PASSWORDS, WEATHER, MUSIC, NEWS, UPDATE, DNS, ABOUT, BOOKMARKS, HISTORY, SETTINGS, NOSTR, UNAVAILABLE }
+enum class InternalPage { HOME, PLAY, ZAPS, FEED, DM, CONTACTS, PASSWORDS, WEATHER, MUSIC, NEWS, BOOKS, UPDATE, DNS, ABOUT, BOOKMARKS, HISTORY, SETTINGS, NOSTR, UNAVAILABLE }
 
 data class PrivateDnsState(val supported: Boolean, val active: Boolean, val serverName: String?)
 
@@ -199,6 +199,9 @@ class BrowserController(val activity: Activity) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val ioExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    /** Livres (pb://books). */
+    val books = BooksController(appContext, scope, File(paths.profileDir, "books"), ::toast)
     private val recordedHosts: MutableSet<String> = Collections.synchronizedSet(HashSet())
 
     private val webViews = HashMap<Long, WebView>()
@@ -414,6 +417,7 @@ class BrowserController(val activity: Activity) {
         InternalPage.WEATHER -> "Météo"
         InternalPage.MUSIC -> "Radios"
         InternalPage.NEWS -> "Actualités"
+        InternalPage.BOOKS -> "Livres"
         InternalPage.ZAPS -> "Zaps"
         InternalPage.FEED -> "Fil public"
         InternalPage.DM -> "Messages privés"
@@ -660,6 +664,7 @@ class BrowserController(val activity: Activity) {
             clean == "pb://weather" || clean.startsWith("pb://weather?") -> page = InternalPage.WEATHER
             clean == "pb://music" || clean.startsWith("pb://music?") -> page = InternalPage.MUSIC
             clean == "pb://news" || clean.startsWith("pb://news?") -> page = InternalPage.NEWS
+            clean == "pb://books" || clean.startsWith("pb://books?") -> page = InternalPage.BOOKS
             clean == "pb://zaps" || clean.startsWith("pb://zaps?") || clean == "pb:zaps" || clean.startsWith("pb:zaps?") -> page = InternalPage.ZAPS
             clean == "pb://feed" || clean.startsWith("pb://feed?") -> page = InternalPage.FEED
             clean == "pb://dm" || clean.startsWith("pb://dm?") -> page = InternalPage.DM
@@ -698,6 +703,7 @@ class BrowserController(val activity: Activity) {
         if (page == InternalPage.WEATHER) openWeather()
         if (page == InternalPage.MUSIC) loadRadios()
         if (page == InternalPage.NEWS) openNews()
+        if (page == InternalPage.BOOKS) books.load()
     }
 
     fun goHome() = openInternal(activeTabId, "pb://home")
@@ -727,6 +733,10 @@ class BrowserController(val activity: Activity) {
 
     fun uiBack(): Boolean {
         val tab = activeTab() ?: return false
+        if (tab.internal == InternalPage.BOOKS && books.reading != null) {
+            books.close()       // du livre à la bibliothèque
+            return true
+        }
         if (tab.internal != null && tab.internal != InternalPage.HOME) {
             openInternal(tab.id, "pb://home")
             return true
@@ -1016,8 +1026,18 @@ class BrowserController(val activity: Activity) {
 
         wv.setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
             enqueueDownload(url, userAgent, contentDisposition, mimetype)
+            addDownloadedBook(tabId, url, contentDisposition, mimetype)
         })
         return wv
+    }
+
+    /** EPUB téléchargé sur un site : aussi ajouté à « Mes livres » (jamais depuis un onglet privé). */
+    private fun addDownloadedBook(tabId: Long, url: String, contentDisposition: String?, mimetype: String?) {
+        if (tabs.firstOrNull { it.id == tabId }?.isPrivate != false || !url.startsWith("https://")) return
+        val name = URLUtil.guessFileName(url, contentDisposition, mimetype)
+        if (mimetype?.startsWith("application/epub") != true && !name.endsWith(".epub", true)) return
+        val cookie = CookieManager.getInstance().getCookie(url)
+        books.addFromWeb(url, name, if (cookie == null) emptyMap() else mapOf("Cookie" to cookie))
     }
 
     private fun enqueueDownload(url: String, userAgent: String, contentDisposition: String?, mimetype: String?) {
@@ -3532,6 +3552,7 @@ class BrowserController(val activity: Activity) {
         } catch (_: Exception) {
         }
         try {
+            books.shutdown()
             exoPlayer?.release()
             exoPlayer = null
         } catch (_: Exception) {
