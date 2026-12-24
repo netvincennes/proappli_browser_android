@@ -25,8 +25,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // À augmenter à chaque APK publié (Android refuse une version plus ancienne).
-        versionCode = 10
-        versionName = "0.9.0"
+        versionCode = 11
+        versionName = "0.9.1"
     }
 
     signingConfigs {

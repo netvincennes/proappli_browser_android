@@ -34,6 +34,8 @@ data class PlayGame(val name: String, val url: String, val desc: String, val ico
  */
 val PLAY_GAMES: List<PlayGame> = listOf(
     PlayGame("Échecs", "https://proappli.com/_play/chess/", "Jeu en ligne · identité Nostr, classement", "♟️"),
+    PlayGame("Glouton", "https://proappli.com/_play/pacman/", "Labyrinthe dans l'esprit de Pac-Man, au doigt ou à la manette.", "👻"),
+    PlayGame("Heal Battle", "https://proappli.com/healbattle/webpages/", "Jeu de cartes : remèdes contre problèmes.", "🌿"),
     PlayGame("Jeu de cartes", "https://proappli.com/play-cards.html", "Jeu de cartes en ligne.", "🃏"),
     PlayGame("Quiz", "https://proappli.com/_play/quiz/", "Quiz multijoueur Nostr : chrono, bonus, classement", "🧠"),
     PlayGame("1942", "https://proappli.com/_play/1942/", "Shoot'em up vertical 1 ou 2 joueurs, 4 missions, 4 boss.", "✈️"),
@@ -42,6 +44,7 @@ val PLAY_GAMES: List<PlayGame> = listOf(
     PlayGame("Mini-Bridge", "https://proappli.com/play-bridge.html", "Apprendre le bridge, identité Nostr et classement", "♥"),
     PlayGame("Mini Tanks", "https://proappli.com/_play/minitanks/", "Multijoueur, identité Nostr, classement", "💥"),
     PlayGame("Mini Tanks Campagne", "https://proappli.com/_play/minitanks/campaign.html", "Solo, 12 niveaux, explosions", "🎮"),
+    PlayGame("Pingouins", "https://proappli.com/_play/pingouins.html", "Puzzle arcade sur la banquise.", "🐧"),
     PlayGame("Classic Game Zone", "https://classicgamezone.com/games", "Collection de jeux classiques.", "🕹️"),
     PlayGame("Sudoku", "https://baresudoku.com/fr/", "Grilles de sudoku en ligne.", "🔢"),
     PlayGame("Super Mario", "https://mario.game/fr/games/adventure", "Aventure de plates-formes.", "🍄"),
