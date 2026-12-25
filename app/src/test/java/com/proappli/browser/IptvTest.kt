@@ -92,4 +92,13 @@ https://b.example.org/arte.m3u8
         s.mark(c.urls[1], false)
         assertEquals(false, s.state(c))
     }
+
+    @Test
+    fun paysEtLangues() {
+        fun e(id: String) = com.proappli.browser.data.TvEntry("x", id.substringBefore('@'), "", "", "https://a.example.org/x", false, id)
+        assertTrue(Iptv.shown(e("Arte.fr@SD")))
+        assertFalse(Iptv.shown(e("AajTak.in@SD")))
+        assertFalse(Iptv.shown(e("")))
+        assertFalse(Iptv.spoken(e(com.proappli.browser.data.IPTV_HIDDEN.first())))
+    }
 }

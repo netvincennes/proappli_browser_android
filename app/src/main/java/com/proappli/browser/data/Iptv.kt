@@ -26,7 +26,7 @@ class TvException(message: String) : Exception(message)
 /** Émission : début et fin en secondes. */
 data class TvShow(val start: Long, val end: Long, val title: String, val genre: String)
 
-data class TvEntry(val name: String, val id: String, val group: String, val logo: String, val url: String, val geo: Boolean)
+data class TvEntry(val name: String, val id: String, val group: String, val logo: String, val url: String, val geo: Boolean, val feed: String = "")
 
 data class TvChannel(
     val key: String, val name: String, val id: String, val logo: String, val group: String,
@@ -56,7 +56,7 @@ object Iptv {
         listOf("news" to "Actualités", "documentary" to "Documentaires", "movies" to "Films", "series" to "Séries", "kids" to "Enfants (kids)", "sports" to "Sport")
             .forEach { (c, n) -> put("w:$c", Triple(n, "Thèmes", "${ORG}categories/$c.m3u")) }
         put("w:free", Triple("Sélection Free-TV", "Monde", "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8"))
-        put("w:all", Triple("Toutes les chaînes", "Monde", "${ORG}index.m3u"))
+        put("w:all", Triple("Toutes les chaînes de ces pays", "Monde", "${ORG}index.m3u"))
     }
 
     private val MARKS = Regex("\\p{M}+")
@@ -116,7 +116,7 @@ object Iptv {
                     out.add(
                         TvEntry(
                             name.take(120), (attr["tvg-id"] ?: "").substringBefore('@'), (attr["group-title"] ?: "").take(60),
-                            if (publicUrl(logo)) logo else "", line, "geo-blocked" in label.lowercase(),
+                            if (publicUrl(logo)) logo else "", line, "geo-blocked" in label.lowercase(), attr["tvg-id"] ?: "",
                         )
                     )
                 }
@@ -125,6 +125,13 @@ object Iptv {
         }
         return out
     }
+
+    /** Langue d'Europe, hébreu, langue des Philippines, ou langue inconnue. */
+    fun spoken(e: TvEntry) = e.id.lowercase() !in IPTV_HIDDEN && e.feed.lowercase() !in IPTV_HIDDEN
+
+    /** Chaîne d'un pays proposé, d'après son identifiant (« Arte.fr »), et d'une langue principale. Sans pays connu : non. */
+    fun shown(e: TvEntry) = '.' in e.id && e.id.substringAfterLast('.').uppercase() in SHOWN && spoken(e) &&
+        e.id.lowercase() !in IPTV_MINOR && e.feed.lowercase() !in IPTV_MINOR
 
     /** Lien à clé temporaire ou serveur de particulier : essayé en dernier. */
     private fun weak(url: String): Boolean {
@@ -402,14 +409,14 @@ object Iptv {
                 val row = lists.firstOrNull { it.first == src.drop(2) } ?: throw TvException("Liste inconnue.")
                 merge(parseM3u(fetch(row.third).readText(), true))
             }
-            src.startsWith("w:") -> merge(parseM3u(fetch((PACKS[src] ?: throw TvException("Liste inconnue.")).third).readText()))
+            src.startsWith("w:") -> merge(parseM3u(fetch((PACKS[src] ?: throw TvException("Liste inconnue.")).third).readText()).filter { shown(it) })
             src == "FR" -> france()
-            Regex("[A-Z]{2}").matches(src) -> merge(parseM3u(fetch("${ORG}countries/${src.lowercase()}.m3u").readText()))
+            Regex("[A-Z]{2}").matches(src) -> merge(parseM3u(fetch("${ORG}countries/${src.lowercase()}.m3u").readText()).filter { spoken(it) })
             else -> throw TvException("Pays inconnu.")
         }
 
         private fun france(): List<TvChannel> {
-            val entries = parseM3u(fetch("${ORG}countries/fr.m3u").readText())
+            val entries = parseM3u(fetch("${ORG}countries/fr.m3u").readText()).filter { spoken(it) }
             val guide = try {
                 ZipInputStream(fetch(GUIDE_FR).inputStream().buffered()).use { z ->
                     generateSequence { z.nextEntry }.firstOrNull { it.name.endsWith(".xml") }
