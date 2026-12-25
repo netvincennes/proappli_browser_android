@@ -181,7 +181,8 @@ private fun BooksHome(controller: BrowserController, books: BooksController) {
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            "Vos livres restent sur cet appareil. Un fichier protégé par un verrou numérique (DRM) ne peut pas être lu ici.",
+            (if (books.folder != null) "Vos livres sont aussi dans votre dossier proappli. " else "Vos livres restent sur cet appareil. ") +
+                "Un fichier protégé par un verrou numérique (DRM) ne peut pas être lu ici.",
             style = MaterialTheme.typography.bodySmall,
         )
         Text(
@@ -194,7 +195,7 @@ private fun BooksHome(controller: BrowserController, books: BooksController) {
         AlertDialog(
             onDismissRequest = { toDelete = null },
             title = { Text("Supprimer ce livre ?") },
-            text = { Text("« ${b.title} » sera retiré de vos livres et sa copie effacée.") },
+            text = { Text("« ${b.title} » sera retiré de vos livres et son fichier effacé" + (if (books.folder != null) ", aussi dans votre dossier proappli" else "") + ".") },
             confirmButton = { TextButton(onClick = { books.remove(b); toDelete = null }) { Text("Supprimer") } },
             dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Annuler") } },
         )

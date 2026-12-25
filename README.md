@@ -1,11 +1,17 @@
 # ProAppli Private Browser — Android (com.proappli.browser)
 
-Version Android **0.9.1** du navigateur libre et local-first de ProAppli.
+Version Android **0.10.0** du navigateur libre et local-first de ProAppli.
 Application Kotlin/Compose avec **Android System WebView** (Chromium), **Nostr (NIP-07, relais, fil, messages privés, contacts)** et **zaps Lightning**.
 
 - Paquet : `com.proappli.browser` — libellé : « Private Browser »
 - Licence : GPL-3.0-or-later (voir LICENSE ; la partie serveur `proappli.com` est AGPL-3.0-or-later)
 - Signature release : clé officielle Proappli (`~/.android/proappli-release.keystore`), même certificat que Talk.
+
+## Nouveautés 0.10.0
+
+- **TV en direct `pb://tv`** (accueil, menu ⋮) : chaînes gratuites d'Europe, des États-Unis, d'Israël et des Philippines, listes par langue et par thème, programme TV (France), favoris, ajout d'un flux ou d'une liste IPTV, plein écran. Les chaînes qui ne répondent pas sont cachées.
+- **Mes fichiers `pb://files`** : dossier choisi par l'utilisateur (`proappli/monapp`), le même que Proappli Talk. Projets, livres et marque-pages (un fichier `.url` par lien, même format que sur ordinateur), recherche, ouverture avec une autre application. Un lien ou un fichier modifié ailleurs n'est jamais écrasé ; si le dossier est absent, rien n'est perdu. Ni clé ni mot de passe n'y est écrit.
+- Un onglet privé n'enregistre plus aucun favori.
 
 ## Nouveautés 0.9.1
 

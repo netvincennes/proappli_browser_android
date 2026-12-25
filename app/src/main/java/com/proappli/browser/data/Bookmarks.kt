@@ -13,6 +13,8 @@ data class Bookmark(
     val url: String,
     val added_at: String = "",
     val folder: String = "",
+    /** Fichier .url dans proappli/monapp/bookmarks ; vide sans dossier choisi. */
+    val path: String = "",
 )
 
 class BookmarksStore(private val file: File) {

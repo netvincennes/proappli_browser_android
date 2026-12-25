@@ -381,6 +381,60 @@ class BooksStore(private val dir: File) {
         f?.delete()
     }
 
+    // ---- copie visible dans proappli/monapp/books ----
+
+    /** Oublie l'ancien dossier : tous les livres seront recopiés dans le nouveau. */
+    @Synchronized
+    fun forgetPaths() {
+        items.forEach { it.json.remove("path") }
+        save()
+    }
+
+    /**
+     * Livres d'ici et fichiers du dossier mis en accord. Un fichier effacé à la main retire le livre ;
+     * un dossier injoignable (null) ne change rien. Renvoie vrai si la liste a changé.
+     */
+    fun sync(folder: UserFolder): Boolean {
+        val files = folder.books() ?: return false
+        var changed = false
+        val there = files.map { it.path }.toSet()
+        for (it in snapshot()) {
+            val p = it.json.optString("path")
+            if (p.isNotEmpty() && p !in there) {
+                remove(it)
+                changed = true
+            }
+        }
+        val mine = snapshot().map { it.json.optString("path") }.toSet()
+        for (f in files) {
+            if (f.path in mine || f.path in refused) continue
+            val data = if (f.size > BookReader.MAX_BOOK) null else folder.tree.read(f.path, BookReader.MAX_BOOK)
+            try {
+                val item = addFile(data ?: throw BookException("illisible"), f.name.substringBeforeLast('.'))
+                if (item.json.optString("path").isEmpty()) {
+                    item.json.put("path", f.path)
+                    save()
+                    changed = true
+                } else {
+                    refused.add(f.path)         // même livre en double dans le dossier
+                }
+            } catch (_: Exception) {
+                refused.add(f.path)
+            }
+        }
+        for (it in snapshot()) {
+            val f = file(it) ?: continue
+            if (it.json.optString("path").isNotEmpty() || !f.isFile) continue
+            val name = folder.addBook(it.title, "." + f.extension, f.readBytes()) ?: continue
+            it.json.put("path", "books/$name")
+            save()
+            changed = true
+        }
+        return changed
+    }
+
+    private val refused = HashSet<String>()
+
     private fun newItem() = BookItem(
         JSONObject().put("id", UUID.randomUUID().toString().replace("-", "")).put("added", System.currentTimeMillis() / 1000)
             .put("favorite", false).put("folder", "").put("pos", JSONArray().put(0).put(0))

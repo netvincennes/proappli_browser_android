@@ -112,6 +112,8 @@ fun BrowserApp(controller: BrowserController) {
                     InternalPage.MUSIC -> MusicScreen(controller)
                     InternalPage.NEWS -> NewsScreen(controller)
                     InternalPage.BOOKS -> BooksScreen(controller)
+                    InternalPage.TV -> TvScreen(controller)
+                    InternalPage.FILES -> FilesScreen(controller)
                     InternalPage.UPDATE -> UpdateScreen(controller)
                     InternalPage.DNS -> DnsScreen(controller)
                     InternalPage.ABOUT -> AboutScreen(controller)
@@ -126,7 +128,7 @@ fun BrowserApp(controller: BrowserController) {
         }
         if (fullscreen) {
             if (controller.htmlFullscreen) HtmlFullscreenOverlay(controller)
-            ExitFullscreenButton {
+            if (controller.tv.playing == null || controller.htmlFullscreen) ExitFullscreenButton {
                 if (controller.htmlFullscreen) controller.exitHtmlFullscreen() else controller.exitImmersive()
             }
         }
@@ -416,6 +418,14 @@ private fun AddressBar(controller: BrowserController, active: TabState?) {
                 DropdownMenuItem(
                     text = { Text("Actualités (pb://news)") },
                     onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://news") },
+                )
+                DropdownMenuItem(
+                    text = { Text("Mes fichiers (pb://files)") },
+                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://files") },
+                )
+                DropdownMenuItem(
+                    text = { Text("TV en direct (pb://tv)") },
+                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://tv") },
                 )
                 DropdownMenuItem(
                     text = { Text("Livres (pb://books)") },

@@ -125,7 +125,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 
-enum class InternalPage { HOME, PLAY, ZAPS, FEED, DM, CONTACTS, PASSWORDS, WEATHER, MUSIC, NEWS, BOOKS, UPDATE, DNS, ABOUT, BOOKMARKS, HISTORY, SETTINGS, NOSTR, UNAVAILABLE }
+enum class InternalPage { HOME, PLAY, ZAPS, FEED, DM, CONTACTS, PASSWORDS, WEATHER, MUSIC, NEWS, BOOKS, TV, FILES, UPDATE, DNS, ABOUT, BOOKMARKS, HISTORY, SETTINGS, NOSTR, UNAVAILABLE }
 
 data class PrivateDnsState(val supported: Boolean, val active: Boolean, val serverName: String?)
 
@@ -202,6 +202,16 @@ class BrowserController(val activity: Activity) {
 
     /** Livres (pb://books). */
     val books = BooksController(appContext, scope, File(paths.profileDir, "books"), ::toast)
+
+    /** Dossier proappli/monapp de l'utilisateur (pb://files). */
+    val files = FilesController(appContext, scope, paths.profileDir, books, ::toast, { bookmarks.toList() }) { l ->
+        bookmarks.clear()
+        bookmarks.addAll(l)
+        bookmarksStore.save(l)
+    }
+
+    /** Télévision en direct (pb://tv). */
+    val tv = TvController(appContext, scope, paths.profileDir, ::toast) { stopRadio() }
     private val recordedHosts: MutableSet<String> = Collections.synchronizedSet(HashSet())
 
     private val webViews = HashMap<Long, WebView>()
@@ -362,6 +372,7 @@ class BrowserController(val activity: Activity) {
         CookieManager.getInstance().setAcceptCookie(true)
         settings = settingsStore.load()
         bookmarks.addAll(bookmarksStore.load())
+        files.start()
         refreshBlocker()
         refreshIdentities()
         loadFollows()
@@ -418,6 +429,8 @@ class BrowserController(val activity: Activity) {
         InternalPage.MUSIC -> "Radios"
         InternalPage.NEWS -> "Actualités"
         InternalPage.BOOKS -> "Livres"
+        InternalPage.TV -> "TV en direct"
+        InternalPage.FILES -> "Mes fichiers"
         InternalPage.ZAPS -> "Zaps"
         InternalPage.FEED -> "Fil public"
         InternalPage.DM -> "Messages privés"
@@ -665,6 +678,8 @@ class BrowserController(val activity: Activity) {
             clean == "pb://music" || clean.startsWith("pb://music?") -> page = InternalPage.MUSIC
             clean == "pb://news" || clean.startsWith("pb://news?") -> page = InternalPage.NEWS
             clean == "pb://books" || clean.startsWith("pb://books?") -> page = InternalPage.BOOKS
+            clean == "pb://files" || clean.startsWith("pb://files?") -> page = InternalPage.FILES
+            clean == "pb://tv" || clean.startsWith("pb://tv?") -> page = InternalPage.TV
             clean == "pb://zaps" || clean.startsWith("pb://zaps?") || clean == "pb:zaps" || clean.startsWith("pb:zaps?") -> page = InternalPage.ZAPS
             clean == "pb://feed" || clean.startsWith("pb://feed?") -> page = InternalPage.FEED
             clean == "pb://dm" || clean.startsWith("pb://dm?") -> page = InternalPage.DM
@@ -704,6 +719,10 @@ class BrowserController(val activity: Activity) {
         if (page == InternalPage.MUSIC) loadRadios()
         if (page == InternalPage.NEWS) openNews()
         if (page == InternalPage.BOOKS) books.load()
+        if (page == InternalPage.TV) tv.open() else tv.stop()
+        if (page == InternalPage.BOOKS) books.sync()
+        if (page == InternalPage.BOOKMARKS) files.reloadBookmarks()
+        if (page == InternalPage.FILES) files.open()
     }
 
     fun goHome() = openInternal(activeTabId, "pb://home")
@@ -737,6 +756,7 @@ class BrowserController(val activity: Activity) {
             books.close()       // du livre à la bibliothèque
             return true
         }
+        if (tab.internal == InternalPage.FILES && files.up()) return true
         if (tab.internal != null && tab.internal != InternalPage.HOME) {
             openInternal(tab.id, "pb://home")
             return true
@@ -1064,6 +1084,19 @@ class BrowserController(val activity: Activity) {
 
     // ------------------------------------------------------- favoris/historique
 
+    private fun setBookmarks(l: List<Bookmark>) {
+        bookmarks.clear()
+        bookmarks.addAll(l)
+        files.bookmarksChanged()
+    }
+
+    /** En navigation privée, rien n'est enregistré. */
+    private fun refusedInPrivate(): Boolean {
+        if (activeTab()?.isPrivate != true) return false
+        toast("En navigation privée, rien n’est enregistré.")
+        return true
+    }
+
     fun isCurrentBookmarked(): Boolean {
         val tab = activeTab() ?: return false
         if (tab.internal != null) return false
@@ -1072,28 +1105,30 @@ class BrowserController(val activity: Activity) {
 
     fun toggleBookmarkCurrent() {
         val tab = activeTab() ?: return
-        if (tab.internal != null) return
+        if (tab.internal != null || refusedInPrivate()) return
         val url = tab.url
         if (bookmarks.any { it.url == url }) {
             val updated = bookmarksStore.remove(bookmarks, url)
-            bookmarks.clear(); bookmarks.addAll(updated)
+            setBookmarks(updated)
             toast("Favori retiré")
         } else {
             val title = tab.title.ifBlank { Blocker.hostOf(url) }.ifBlank { url }
             val updated = bookmarksStore.add(bookmarks, title, url)
-            bookmarks.clear(); bookmarks.addAll(updated)
+            setBookmarks(updated)
             toast("Favori ajouté")
         }
     }
 
     fun addBookmark(title: String, url: String, folder: String = "") {
+        if (refusedInPrivate()) return
         val updated = bookmarksStore.add(bookmarks, title, url, folder)
-        bookmarks.clear(); bookmarks.addAll(updated)
+        setBookmarks(updated)
     }
 
     fun removeBookmark(url: String) {
+        if (refusedInPrivate()) return
         val updated = bookmarksStore.remove(bookmarks, url)
-        bookmarks.clear(); bookmarks.addAll(updated)
+        setBookmarks(updated)
     }
 
     fun loadHistory() {
@@ -1911,15 +1946,14 @@ class BrowserController(val activity: Activity) {
     }
 
     fun updateBookmark(oldUrl: String, title: String, url: String, folder: String) {
+        if (refusedInPrivate()) return
         val updated = bookmarksStore.update(bookmarks, oldUrl, title, url, folder)
-        bookmarks.clear()
-        bookmarks.addAll(updated)
+        setBookmarks(updated)
     }
 
     fun moveBookmark(url: String, direction: Int) {
         val updated = bookmarksStore.move(bookmarks, url, direction)
-        bookmarks.clear()
-        bookmarks.addAll(updated)
+        setBookmarks(updated)
     }
 
     fun exportBookmarksJson(): String = bookmarksStore.exportJson(bookmarks)
@@ -1927,8 +1961,7 @@ class BrowserController(val activity: Activity) {
     fun importBookmarksJson(text: String): Int {
         val (updated, count) = bookmarksStore.importJson(bookmarks, text)
         if (count > 0) {
-            bookmarks.clear()
-            bookmarks.addAll(updated)
+            setBookmarks(updated)
             toast("$count favori(s) importé(s)")
         } else {
             toast("Aucun favori importé (fichier JSON invalide ?)")
@@ -2203,6 +2236,7 @@ class BrowserController(val activity: Activity) {
     }
 
     fun playRadio(station: RadioStation) {
+        tv.stop()
         try {
             val player = exoPlayer ?: ExoPlayer.Builder(appContext).build().also { p ->
                 exoPlayer = p
@@ -3531,10 +3565,12 @@ class BrowserController(val activity: Activity) {
     }
 
     fun onPause() {
+        tv.pause()
         webViews.values.forEach { runCatching { it.onPause() } }
     }
 
     fun onResume() {
+        tv.resume()
         webViews.values.forEach { runCatching { it.onResume() } }
         if (pendingInstallAfterPermission) {
             pendingInstallAfterPermission = false
@@ -3553,6 +3589,7 @@ class BrowserController(val activity: Activity) {
         }
         try {
             books.shutdown()
+            tv.shutdown()
             exoPlayer?.release()
             exoPlayer = null
         } catch (_: Exception) {

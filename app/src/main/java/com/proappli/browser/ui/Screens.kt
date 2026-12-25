@@ -197,6 +197,17 @@ fun HomeScreen(controller: BrowserController) {
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
+                onClick = { controller.openInternal(controller.activeTabId, "pb://tv") },
+                modifier = Modifier.weight(1f),
+            ) { Text("TV en direct") }
+            OutlinedButton(
+                onClick = { controller.openInternal(controller.activeTabId, "pb://files") },
+                modifier = Modifier.weight(1f),
+            ) { Text("Mes fichiers") }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
                 onClick = { controller.openInternal(controller.activeTabId, "pb://news") },
                 modifier = Modifier.weight(1f),
             ) { Text("Actualités") }

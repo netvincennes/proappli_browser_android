@@ -19,6 +19,7 @@ import com.proappli.browser.data.BookReader
 import com.proappli.browser.data.BookResult
 import com.proappli.browser.data.BookSearch
 import com.proappli.browser.data.BooksStore
+import com.proappli.browser.data.UserFolder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -65,6 +66,27 @@ class BooksController(private val context: Context, private val scope: Coroutine
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var run = 0
+
+    /** Dossier proappli choisi par l'utilisateur, ou null. */
+    var folder: UserFolder? = null
+
+    fun forgetPaths() {
+        load()
+        store.forgetPaths()
+    }
+
+    /** Met la bibliothèque et le dossier visible en accord, hors du fil principal. */
+    fun sync() {
+        val f = folder ?: return
+        load()
+        scope.launch {
+            val changed = withContext(FilesController.IO) { runCatching { store.sync(f) }.getOrDefault(false) }
+            if (changed) refresh()
+        }
+    }
+
+    /** Livre correspondant à un fichier du dossier. */
+    fun byPath(path: String): BookItem? = library.firstOrNull { it.json.optString("path") == path }
 
     fun load() {
         if (!loaded) {
@@ -120,6 +142,7 @@ class BooksController(private val context: Context, private val scope: Coroutine
             busyRef = ""
             refresh()
             r.onSuccess {
+                sync()
                 status = "${it.title} : prêt à lire."
                 if (openAfter) open(it)
             }.onFailure {
@@ -159,7 +182,10 @@ class BooksController(private val context: Context, private val scope: Coroutine
 
     fun remove(it: BookItem) = change {
         if (reading?.id == it.id) close()
+        val path = it.json.optString("path")
         store.remove(it)
+        val f = folder
+        if (f != null && path.isNotEmpty()) scope.launch(FilesController.IO) { f.tree.delete(path) }
         status = "Livre supprimé."
     }
 
