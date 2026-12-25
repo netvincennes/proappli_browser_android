@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -101,10 +100,6 @@ fun TvScreen(controller: BrowserController) {
                         value = tv.query, onValueChange = { tv.search(it.take(60)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                         label = { Text("Chercher : chaîne, émission, thème") },
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = tv.showDead, onCheckedChange = { tv.showDead = it }, modifier = Modifier.named("Montrer aussi les chaînes qui ne répondent pas"))
-                        Text("Montrer aussi celles qui ne répondent pas", style = MaterialTheme.typography.bodySmall)
-                    }
                     Text(tv.status, style = MaterialTheme.typography.bodySmall)
                     if (tv.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
                     if (list.isEmpty() && tv.query.isNotBlank() && !tv.busy) Text("Aucune chaîne trouvée.", Modifier.padding(vertical = 12.dp))

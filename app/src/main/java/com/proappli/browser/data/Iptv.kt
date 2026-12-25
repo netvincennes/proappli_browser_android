@@ -53,7 +53,7 @@ object Iptv {
     val PACKS: Map<String, Triple<String, String, String>> = linkedMapOf<String, Triple<String, String, String>>().apply {
         listOf("fra" to "Français", "eng" to "Anglais", "spa" to "Espagnol", "ita" to "Italien", "heb" to "Hébreu", "fil" to "Filipino")
             .forEach { (c, n) -> put("w:$c", Triple(n, "Langues", "${ORG}languages/$c.m3u")) }
-        listOf("news" to "Actualités", "documentary" to "Documentaires", "kids" to "Jeunesse", "sports" to "Sport")
+        listOf("news" to "Actualités", "documentary" to "Documentaires", "movies" to "Films", "series" to "Séries", "kids" to "Enfants (kids)", "sports" to "Sport")
             .forEach { (c, n) -> put("w:$c", Triple(n, "Thèmes", "${ORG}categories/$c.m3u")) }
         put("w:free", Triple("Sélection Free-TV", "Monde", "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8"))
         put("w:all", Triple("Toutes les chaînes", "Monde", "${ORG}index.m3u"))

@@ -57,7 +57,6 @@ class TvController(
     var status by mutableStateOf("")
         private set
     var tonight by mutableStateOf(false)
-    var showDead by mutableStateOf(false)
     var query by mutableStateOf("")
         private set
 
@@ -139,7 +138,7 @@ class TvController(
     }
 
     /** Chaînes à afficher : filtrées, sans celles qui ne répondent pas. */
-    fun visible(all: Boolean = showDead): List<TvChannel> =
+    fun visible(all: Boolean = false): List<TvChannel> =
         Iptv.search(channels, query).filter { all || works[it.key] != false || playing?.key == it.key }
 
     private fun check(list: List<TvChannel>) {
