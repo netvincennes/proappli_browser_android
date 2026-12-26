@@ -16,12 +16,14 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,6 +33,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -55,49 +59,19 @@ fun WeatherScreen(controller: BrowserController) {
             .padding(16.dp)
     ) {
         Text("Météo", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text(
-            "Open-Meteo (sans clé, sans GPS) : la ville est choisie manuellement. Préférences dans weather.json, comme sur le bureau.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text("Ville (ex. Paris)") },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = {
-                    focusManager.clearFocus()
-                    controller.searchWeather(query)
-                }),
-            )
-            Spacer(Modifier.padding(horizontal = 3.dp))
-            Button(onClick = { controller.searchWeather(query) }, enabled = query.isNotBlank() && !controller.weatherLoading) {
-                Text("Chercher")
-            }
-        }
-        if (controller.weatherPlaces.isNotEmpty()) {
-            Spacer(Modifier.height(4.dp))
-            controller.weatherPlaces.forEach { place ->
-                Surface(
-                    onClick = { controller.chooseWeatherPlace(place) },
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                ) { Text(place.label, modifier = Modifier.padding(10.dp)) }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text("Villes prédéfinies", style = MaterialTheme.typography.labelLarge)
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            controller.weatherPresets.forEach { place ->
-                OutlinedButton(onClick = { controller.chooseWeatherPlace(place) }) { Text(place.name, fontSize = 12.sp) }
+        // Changer de ville en un geste
+        if (controller.weatherSaved.size > 1) {
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                controller.weatherSaved.forEach { place ->
+                    FilterChip(
+                        selected = controller.isCurrentWeatherPlace(place),
+                        onClick = { controller.chooseWeatherPlace(place) },
+                        label = { Text(place.name.substringBefore(",")) },
+                    )
+                }
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -180,15 +154,67 @@ fun WeatherScreen(controller: BrowserController) {
         } else if (controller.weatherCityLabel.isEmpty()) {
             Spacer(Modifier.height(8.dp))
             Text(
-                "Cherchez une ville ou touchez une ville prédéfinie pour afficher la météo.",
+                "Ajoutez une ville ci-dessous pour afficher sa météo.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        Spacer(Modifier.height(20.dp))
+        Text("Ajouter une ville", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(4.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text("Ville (ex. Paris)") },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = {
+                    focusManager.clearFocus()
+                    controller.searchWeather(query)
+                }),
+            )
+            Spacer(Modifier.padding(horizontal = 3.dp))
+            Button(onClick = { controller.searchWeather(query) }, enabled = query.isNotBlank() && !controller.weatherLoading) {
+                Text("Chercher")
+            }
+        }
+        if (controller.weatherPlaces.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            controller.weatherPlaces.forEach { place ->
+                Surface(
+                    onClick = { controller.chooseWeatherPlace(place) },
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                ) { Text(place.label, modifier = Modifier.padding(10.dp)) }
+            }
+        }
+        if (controller.weatherSaved.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Text("Mes villes", style = MaterialTheme.typography.titleMedium)
+            controller.weatherSaved.toList().forEach { place ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(place.name, modifier = Modifier.weight(1f), fontSize = 13.sp)
+                    TextButton(
+                        onClick = { controller.removeWeatherPlace(place) },
+                        modifier = Modifier.semantics { contentDescription = "Retirer ${place.name}" },
+                    ) { Text("Retirer") }
+                }
+            }
         }
         Spacer(Modifier.height(16.dp))
         OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) {
             Text("Retour à l'accueil")
         }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Votre choix reste sur l'appareil, dans weather.json (même format que sur le bureau).",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onClick = { controller.openInternal(controller.activeTabId, "pb://about?credits=1") }) { Text("Sources et crédits") }
     }
 }
 

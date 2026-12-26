@@ -1,5 +1,6 @@
 package com.proappli.browser.data
 
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -36,6 +37,31 @@ object Weather {
     private const val GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search"
     private const val FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
     private const val AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
+
+    const val MAX_SAVED = 30
+
+    fun samePlace(a: GeoPlace, b: GeoPlace): Boolean =
+        kotlin.math.abs(a.latitude - b.latitude) < 0.01 && kotlin.math.abs(a.longitude - b.longitude) < 0.01
+
+    /** Villes gardées : même format que core/weather.py ([{name, latitude, longitude}]), sans doublons. */
+    fun parseSaved(arr: JSONArray?): List<GeoPlace> {
+        val out = ArrayList<GeoPlace>()
+        for (i in 0 until (arr?.length() ?: 0)) {
+            val o = arr?.optJSONObject(i) ?: continue
+            val name = o.optString("name").trim()
+            val lat = o.optDouble("latitude", Double.NaN)
+            val lon = o.optDouble("longitude", Double.NaN)
+            if (name.isEmpty() || lat.isNaN() || lon.isNaN() || lat !in -90.0..90.0 || lon !in -180.0..180.0) continue
+            val p = GeoPlace(name = name.take(120), latitude = lat, longitude = lon)
+            if (out.none { samePlace(it, p) }) out.add(p)
+            if (out.size >= MAX_SAVED) break
+        }
+        return out
+    }
+
+    fun savedToJson(places: List<GeoPlace>): JSONArray = JSONArray().apply {
+        places.forEach { put(JSONObject().put("name", it.name).put("latitude", it.latitude).put("longitude", it.longitude)) }
+    }
 
     private fun getJson(url: String, timeoutMs: Int = 10000): JSONObject {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {

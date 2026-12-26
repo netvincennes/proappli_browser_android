@@ -1,5 +1,8 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.Credits
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
@@ -248,10 +251,14 @@ fun HomeScreen(controller: BrowserController) {
 fun AboutScreen(controller: BrowserController) {
     val lang = aboutLang(controller.activeTab()?.url)
     val fr = lang == "fr"
+    val scroll = rememberScrollState()
+    val toCredits = controller.activeTab()?.url.orEmpty().contains("credits=1")
+    var creditsY by remember { mutableStateOf(-1) }
+    LaunchedEffect(toCredits, creditsY >= 0) { if (toCredits && creditsY >= 0) scroll.scrollTo(creditsY) }
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(16.dp)
     ) {
         Text(
@@ -341,6 +348,36 @@ fun AboutScreen(controller: BrowserController) {
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) {
             Text(if (fr) "Retour à l'accueil" else "Back to home")
+        }
+        Spacer(Modifier.height(20.dp))
+        Column(Modifier.onGloballyPositioned { creditsY = it.positionInParent().y.toInt() }) {
+            Text(if (fr) "Crédits" else "Credits", style = MaterialTheme.typography.titleLarge)
+            Text(
+                if (fr) "Les sources et logiciels sur lesquels ce navigateur s'appuie. Merci à leurs auteurs."
+                else "The sources and software this browser relies on. Thank you to their authors.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            listOf(
+                (if (fr) "Données et services en ligne" else "Online data and services") to Credits.SERVICES,
+                (if (fr) "Bibliothèques et logiciels" else "Libraries and software") to Credits.LIBRARIES,
+            ).forEach { (title, items) ->
+                Spacer(Modifier.height(10.dp))
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                items.forEach { c ->
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .clickable { controller.navigate(controller.activeTabId, c.url) }
+                            .padding(vertical = 6.dp)
+                    ) {
+                        Text(c.name, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            (if (fr) c.fr else c.en) + if (c.license.isNotEmpty()) " (${c.license})" else "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
         }
     }
 }

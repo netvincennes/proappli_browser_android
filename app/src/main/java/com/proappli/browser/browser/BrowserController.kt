@@ -313,7 +313,9 @@ class BrowserController(val activity: Activity) {
         private set
 
     // ---- pages de contenu : météo, radios, actualités ----
-    val weatherPresets = mutableStateListOf<GeoPlace>()
+    /** Villes gardées en mémoire (clé « saved » de weather.json, comme sur le bureau). */
+    val weatherSaved = mutableStateListOf<GeoPlace>()
+    private var weatherJob: kotlinx.coroutines.Job? = null
     val weatherPlaces = mutableStateListOf<GeoPlace>()
     var weatherCityLabel by mutableStateOf("")
         private set
@@ -2085,20 +2087,6 @@ class BrowserController(val activity: Activity) {
     private val feedsFile: File get() = File(paths.profileDir, "feeds.json")
 
     private fun loadWeatherPrefs() {
-        if (weatherPresets.isEmpty()) {
-            try {
-                val text = appContext.assets.open("weather_cities.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
-                val arr = JSONArray(text)
-                for (i in 0 until arr.length()) {
-                    val o = arr.optJSONObject(i) ?: continue
-                    val lat = o.optDouble("latitude", Double.NaN)
-                    val lon = o.optDouble("longitude", Double.NaN)
-                    if (lat.isNaN() || lon.isNaN()) continue
-                    weatherPresets.add(GeoPlace(name = o.optString("name"), latitude = lat, longitude = lon))
-                }
-            } catch (_: Exception) {
-            }
-        }
         try {
             if (weatherPrefsFile.exists()) {
                 val o = JSONObject(weatherPrefsFile.readText(Charsets.UTF_8))
@@ -2106,6 +2094,14 @@ class BrowserController(val activity: Activity) {
                 weatherLon = if (o.has("longitude") && !o.isNull("longitude")) o.optDouble("longitude").takeUnless { it.isNaN() } else null
                 val savedLabel = o.optString("label", "")
                 if (savedLabel.isNotEmpty()) weatherCityLabel = savedLabel
+                weatherSaved.clear()
+                weatherSaved.addAll(Weather.parseSaved(o.optJSONArray("saved")))
+                // Ancienne version sans liste : la ville affichée devient la première ville gardée.
+                val lat = weatherLat
+                val lon = weatherLon
+                if (!o.has("saved") && lat != null && lon != null && savedLabel.isNotEmpty()) {
+                    weatherSaved.add(GeoPlace(name = savedLabel, latitude = lat, longitude = lon))
+                }
             }
         } catch (_: Exception) {
         }
@@ -2119,6 +2115,7 @@ class BrowserController(val activity: Activity) {
                 .put("latitude", lat)
                 .put("longitude", lon)
                 .put("resolved_query", query)
+                .put("saved", Weather.savedToJson(weatherSaved))
             weatherPrefsFile.writeText(o.toString(2) + "\n", Charsets.UTF_8)
         } catch (_: Exception) {
         }
@@ -2154,28 +2151,52 @@ class BrowserController(val activity: Activity) {
         weatherLon = place.longitude
         weatherCityLabel = place.label
         weatherPlaces.clear()
+        weatherSnapshot = null // ne pas montrer la météo de l'ancienne ville sous le nouveau nom
+        if (weatherSaved.none { Weather.samePlace(it, place) } && weatherSaved.size < Weather.MAX_SAVED) {
+            weatherSaved.add(GeoPlace(name = place.label, latitude = place.latitude, longitude = place.longitude))
+        }
         saveWeatherPrefs(place.name, place.label, place.latitude, place.longitude)
-        refreshWeather()
+        refreshWeather(force = true)
     }
 
-    fun refreshWeather() {
+    fun isCurrentWeatherPlace(place: GeoPlace): Boolean {
+        val lat = weatherLat ?: return false
+        val lon = weatherLon ?: return false
+        return Weather.samePlace(place, GeoPlace(name = "", latitude = lat, longitude = lon))
+    }
+
+    fun removeWeatherPlace(place: GeoPlace) {
+        weatherSaved.removeAll { Weather.samePlace(it, place) }
+        try {
+            val o = if (weatherPrefsFile.exists()) JSONObject(weatherPrefsFile.readText(Charsets.UTF_8)) else JSONObject()
+            o.put("saved", Weather.savedToJson(weatherSaved))
+            weatherPrefsFile.writeText(o.toString(2) + "\n", Charsets.UTF_8)
+        } catch (_: Exception) {
+        }
+    }
+
+    fun refreshWeather(force: Boolean = false) {
         val lat = weatherLat ?: run {
             weatherError = "Choisissez une ville."
             return
         }
         val lon = weatherLon ?: return
-        if (weatherLoading) return
+        if (weatherLoading && !force) return
+        weatherJob?.cancel()
         weatherLoading = true
         weatherError = null
         val label = weatherCityLabel
-        scope.launch {
+        weatherJob = scope.launch {
             try {
                 val snap = withContext(Dispatchers.IO) { Weather.fetchSnapshot(lat, lon, label) }
                 weatherSnapshot = snap
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 weatherError = e.message ?: "Météo indisponible (Open-Meteo injoignable)"
             } finally {
-                weatherLoading = false
+                // Une demande remplacée par une autre ne doit pas éteindre « Chargement… ».
+                if (weatherJob === coroutineContext[kotlinx.coroutines.Job]) weatherLoading = false
             }
         }
     }

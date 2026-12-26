@@ -1,0 +1,29 @@
+package com.proappli.browser.data
+
+/** Sources et bibliothèques citées à la fin de pb://about. */
+data class Credit(val name: String, val url: String, val fr: String, val en: String, val license: String = "")
+
+object Credits {
+    val SERVICES = listOf(
+        Credit("Open-Meteo", "https://open-meteo.com/", "météo, qualité de l'air et recherche de villes", "weather, air quality and city search", "CC BY 4.0"),
+        Credit("Project Gutenberg", "https://www.gutenberg.org/", "livres libres", "free books"),
+        Credit("Internet Archive", "https://archive.org/", "livres libres", "free books"),
+        Credit("Wikisource", "https://wikisource.org/", "livres libres", "free books"),
+        Credit("iptv-org", "https://github.com/iptv-org/iptv", "listes publiques de chaînes de télévision", "public TV channel lists"),
+        Credit("Free-TV", "https://github.com/Free-TV/IPTV", "liste de chaînes gratuites", "free channel list"),
+        Credit("XMLTV Fr", "https://xmltvfr.fr/", "programme de télévision", "TV programme"),
+        Credit("StevenBlack hosts", "https://github.com/StevenBlack/hosts", "liste de blocage", "blocklist"),
+        Credit("AdAway", "https://adaway.org/", "liste de blocage", "blocklist"),
+        Credit("Phishing Army", "https://phishing.army/", "liste de sites d'hameçonnage", "phishing site list"),
+    )
+    val LIBRARIES = listOf(
+        Credit("Android System WebView (Chromium)", "https://www.chromium.org/", "moteur web", "web engine"),
+        Credit("Kotlin, coroutines", "https://kotlinlang.org/", "langage", "language", "Apache-2.0"),
+        Credit("AndroidX, Jetpack Compose", "https://developer.android.com/jetpack", "interface", "interface", "Apache-2.0"),
+        Credit("Media3 ExoPlayer", "https://github.com/androidx/media", "TV en direct, audio et vidéo", "live TV, audio and video", "Apache-2.0"),
+        Credit("OkHttp", "https://github.com/square/okhttp", "connexions réseau", "network connections", "Apache-2.0"),
+        Credit("Bouncy Castle", "https://www.bouncycastle.org/", "chiffrement", "encryption", "MIT"),
+        Credit("mumuy/pacman", "https://github.com/mumuy/pacman", "labyrinthes du jeu Glouton", "mazes of the Glouton game", "MIT"),
+        Credit("ZXing Android Embedded", "https://github.com/journeyapps/zxing-android-embedded", "QR codes", "QR codes", "Apache-2.0"),
+    )
+}
