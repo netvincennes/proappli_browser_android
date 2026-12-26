@@ -28,6 +28,16 @@ data class Contact(
         get() = nickname.ifBlank { displayName }.ifBlank { npub }.ifBlank { pubkey }
 }
 
+/** Fiche de contact fournie avec le navigateur (coordonnées publiques, voulues par leur auteur). */
+object AuthorContact {
+    const val NAME = "David CHEMLA (Espace Informatique de Vincennes)"
+    const val EMAIL = "info@netvincennes.fr"
+    const val NPUB = "npub1jj9cn042kzz3gczm4k6j9awzl448xzprj6jnmyq9wawxzuyqz5rsh4rp34"
+    const val PUBKEY = "948b89beaab08514605badb522f5c2fd6a73082396a53d9005775c6170801507"
+    const val NOTES = "ProAppli / Private Browser\nEspace Informatique de Vincennes\n" +
+        "26 rue de l'Église, 94300 Vincennes\nTél. : 01 43 28 67 78\nE-mail : info@netvincennes.fr"
+}
+
 /**
  * Base SQLite du profil : mêmes tables et colonnes que core/storage.py (browser.db) :
  * _history (id, url, title, visited_at) et _blocked_events (id, host, url, reason, blocked_at).
@@ -91,6 +101,57 @@ class HistoryStore(context: Context, dbFile: File) :
                 db.execSQL("ALTER TABLE _contacts ADD COLUMN is_contact INTEGER NOT NULL DEFAULT 0")
             }
         } catch (_: Exception) {
+        }
+        try {
+            seedAuthorContact(db)
+        } catch (_: Exception) {
+        }
+    }
+
+    /**
+     * Fiche de l'auteur, ajoutée une seule fois par profil (comme core/storage.py) : supprimée, elle
+     * ne revient pas ; un surnom ou une note déjà écrits par l'utilisateur ne sont pas remplacés.
+     */
+    private fun seedAuthorContact(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS _seeds (name TEXT PRIMARY KEY, done_at TEXT NOT NULL DEFAULT '')")
+        db.rawQuery("SELECT 1 FROM _seeds WHERE name='author_contact'", null).use { if (it.moveToFirst()) return }
+        val a = AuthorContact
+        val now = BookmarksStore.nowIso()
+        var rowId: Long? = null
+        var mailId: Long? = null
+        var mailHasKey = false
+        db.rawQuery("SELECT id FROM _contacts WHERE nostr_pubkey=?", arrayOf(a.PUBKEY)).use {
+            if (it.moveToFirst()) rowId = it.getLong(0)
+        }
+        db.rawQuery("SELECT id, nostr_pubkey FROM _contacts WHERE email=?", arrayOf(a.EMAIL)).use {
+            if (it.moveToFirst()) {
+                mailId = it.getLong(0)
+                mailHasKey = !it.getString(1).isNullOrEmpty()
+            }
+        }
+        if (rowId == null && mailId != null && !mailHasKey) rowId = mailId
+        val email = if (mailId != null && mailId != rowId) "" else a.EMAIL
+        db.beginTransaction()
+        try {
+            if (rowId == null) {
+                db.execSQL(
+                    "INSERT INTO _contacts(display_name,nickname,email,emails_json,nostr_pubkey,nostr_npub,notes,source,is_contact,created_at,updated_at,last_seen_at) " +
+                        "VALUES(?,?,?,?,?,?,?,'proappli',1,?,?,?)",
+                    arrayOf<Any>(a.NAME, a.NAME, email, "[\"${a.EMAIL}\"]", a.PUBKEY, a.NPUB, a.NOTES, now, now, now),
+                )
+            } else {
+                db.execSQL(
+                    "UPDATE _contacts SET nickname=CASE WHEN TRIM(nickname)='' THEN ? ELSE nickname END, " +
+                        "notes=CASE WHEN TRIM(notes)='' OR is_contact=0 THEN ? ELSE notes END, " +
+                        "email=CASE WHEN TRIM(email)='' THEN ? ELSE email END, " +
+                        "nostr_pubkey=?, nostr_npub=?, is_contact=1, updated_at=? WHERE id=?",
+                    arrayOf<Any>(a.NAME, a.NOTES, email, a.PUBKEY, a.NPUB, now, rowId!!),
+                )
+            }
+            db.execSQL("INSERT INTO _seeds(name, done_at) VALUES('author_contact', ?)", arrayOf<Any>(now))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
         }
     }
 
