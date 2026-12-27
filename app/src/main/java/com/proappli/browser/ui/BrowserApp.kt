@@ -27,14 +27,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -76,7 +71,8 @@ fun BrowserApp(controller: BrowserController) {
     val fullscreen = controller.htmlFullscreen || controller.immersive
     val canConsumeBack = active != null && (
         (active.internal != null && active.internal != InternalPage.HOME) ||
-            (active.internal == null && active.canGoBack)
+            (active.internal == null && active.canGoBack) ||
+            (active.internal == InternalPage.HOME && active.behindUrl.isNotEmpty())
         )
     BackHandler(enabled = fullscreen || canConsumeBack) {
         when {
@@ -96,7 +92,7 @@ fun BrowserApp(controller: BrowserController) {
         ) {
             if (!fullscreen) {
                 TabsBar(controller) { profileSheetOpen = true }
-                AddressBar(controller, active)
+                AddressBar(controller, active, canConsumeBack)
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (active == null) return@Box
@@ -264,7 +260,7 @@ private fun TabsBar(controller: BrowserController, onProfileClick: () -> Unit) {
 }
 
 @Composable
-private fun AddressBar(controller: BrowserController, active: TabState?) {
+private fun AddressBar(controller: BrowserController, active: TabState?, canBack: Boolean) {
     val focusManager = LocalFocusManager.current
     var text by remember { mutableStateOf("") }
     var menuOpen by remember { mutableStateOf(false) }
@@ -287,25 +283,11 @@ private fun AddressBar(controller: BrowserController, active: TabState?) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val webMode = active?.internal == null
-        IconButton(
-            enabled = webMode && active?.canGoBack == true,
-            onClick = { controller.uiBack() },
-        ) { Icon(Icons.Default.ArrowBack, contentDescription = "Précédent") }
-        IconButton(
-            enabled = webMode && active?.canGoForward == true,
-            onClick = { controller.goForward() },
-        ) { Icon(Icons.Default.ArrowForward, contentDescription = "Suivant") }
-        IconButton(
-            onClick = {
-                if (active == null || active.internal == InternalPage.HOME) controller.goHome()
-                else controller.reloadOrStop()
-            },
-        ) {
-            when {
-                active?.isLoading == true -> Icon(Icons.Default.Close, contentDescription = "Arrêter")
-                active?.internal == InternalPage.HOME -> Icon(Icons.Default.Home, contentDescription = "Accueil")
-                else -> Icon(Icons.Default.Refresh, contentDescription = "Recharger")
-            }
+        if (canBack) {
+            IconButton(onClick = { controller.uiBack() }) { Icon(Icons.Default.ArrowBack, contentDescription = "Précédent") }
+        }
+        if (active?.internal != InternalPage.HOME) {
+            IconButton(onClick = { controller.goHome() }) { Icon(Icons.Default.Home, contentDescription = "Accueil") }
         }
         OutlinedTextField(
             value = text,
@@ -334,141 +316,13 @@ private fun AddressBar(controller: BrowserController, active: TabState?) {
             IconButton(onClick = { menuOpen = true }) {
                 Icon(Icons.Default.MoreVert, contentDescription = "Menu")
             }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
-                    text = { Text("Nouvel onglet") },
-                    onClick = { menuOpen = false; controller.newTab() },
-                )
-                DropdownMenuItem(
-                    text = { Text("Onglet privé") },
-                    onClick = { menuOpen = false; controller.newTab(isPrivate = true) },
-                )
-                HorizontalDivider()
-                if (webMode) {
-                    val bookmarked = controller.isCurrentBookmarked()
-                    DropdownMenuItem(
-                        text = { Text(if (bookmarked) "Retirer des favoris" else "Ajouter aux favoris") },
-                        onClick = { menuOpen = false; controller.toggleBookmarkCurrent() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Partager…") },
-                        onClick = { menuOpen = false; controller.shareCurrentPage() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Copier le lien") },
-                        onClick = { menuOpen = false; controller.copyCurrentLink() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Partager sur Nostr") },
-                        onClick = { menuOpen = false; controller.shareCurrentPageOnNostr() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Imprimer / Enregistrer en PDF…") },
-                        onClick = { menuOpen = false; controller.printCurrentPage() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Enregistrer la page (.mhtml)…") },
-                        onClick = {
-                            menuOpen = false
-                            val base = (active?.title ?: "page")
-                                .replace(Regex("[^A-Za-z0-9._-]+"), "_")
-                                .trim('_')
-                                .take(40)
-                                .ifEmpty { "page" }
-                            mhtmlLauncher.launch("$base.mhtml")
-                        },
-                    )
-                    HorizontalDivider()
-                }
-                DropdownMenuItem(
-                    text = { Text("Plein écran") },
-                    onClick = { menuOpen = false; controller.enterImmersive() },
-                )
-                DropdownMenuItem(
-                    text = { Text("Jeux (pb://play)") },
-                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://play") },
-                )
-                DropdownMenuItem(
-                    text = { Text("Zaps (pb://zaps)") },
-                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://zaps") },
-                )
-                DropdownMenuItem(
-                    text = { Text("Fil public (pb://feed)") },
-                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://feed") },
-                )
-                DropdownMenuItem(
-                    text = { Text("Messages privés (pb://dm)") },
-                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://dm") },
-                )
-                DropdownMenuItem(
-                    text = { Text("Contacts (pb://contacts)") },
-                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://contacts") },
-                )
-                DropdownMenuItem(
-                    text = { Text("Mots de passe (pb://passwords)") },
-                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://passwords") },
-                )
-                DropdownMenuItem(
-                    text = { Text("Météo (pb://weather)") },
-                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://weather") },
-                )
-                DropdownMenuItem(
-                    text = { Text("Radios (pb://music)") },
-                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://music") },
-                )
-                DropdownMenuItem(
-                    text = { Text("Actualités (pb://news)") },
-                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://news") },
-                )
-                DropdownMenuItem(
-                    text = { Text("Mes fichiers (pb://files)") },
-                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://files") },
-                )
-                DropdownMenuItem(
-                    text = { Text("TV en direct (pb://tv)") },
-                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://tv") },
-                )
-                DropdownMenuItem(
-                    text = { Text("Livres (pb://books)") },
-                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://books") },
-                )
-                DropdownMenuItem(
-                    text = { Text("Favoris") },
-                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://bookmarks") },
-                )
-                DropdownMenuItem(
-                    text = { Text("Historique") },
-                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://history") },
-                )
-                DropdownMenuItem(
-                    text = { Text("Identité Nostr") },
-                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://nostr") },
-                )
-                DropdownMenuItem(
-                    text = { Text("Paramètres") },
-                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://settings") },
-                )
-                DropdownMenuItem(
-                    text = { Text("Mises à jour") },
-                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://update") },
-                )
-                DropdownMenuItem(
-                    text = { Text("Soutenir le projet") },
-                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://donate") },
-                )
-                DropdownMenuItem(
-                    text = { Text("Signaler un bug / une idée") },
-                    onClick = { menuOpen = false; controller.openFeedback() },
-                )
-                DropdownMenuItem(
-                    text = { Text("À propos") },
-                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://about") },
-                )
-                HorizontalDivider()
-                DropdownMenuItem(
-                    text = { Text("Quitter") },
-                    onClick = { menuOpen = false; controller.quit() },
-                )
+            BrowserMenu(controller, active, menuOpen, { menuOpen = false }) {
+                val base = (active?.title ?: "page")
+                    .replace(Regex("[^A-Za-z0-9._-]+"), "_")
+                    .trim('_')
+                    .take(40)
+                    .ifEmpty { "page" }
+                mhtmlLauncher.launch("$base.mhtml")
             }
         }
     }

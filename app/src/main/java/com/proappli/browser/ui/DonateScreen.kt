@@ -26,6 +26,7 @@ import com.proappli.browser.browser.BrowserController
 import com.proappli.browser.data.Support
 
 /** Demande discrète sur l'accueil : jamais les 3 premiers jours, ni en navigation privée. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SupportCard(controller: BrowserController) {
     val isPrivate = controller.settings.private_mode || controller.activeTab()?.isPrivate == true
@@ -45,8 +46,10 @@ fun SupportCard(controller: BrowserController) {
                 onClick = { controller.openInternal(controller.activeTabId, "pb://donate") },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Soutenir le projet") }
-            TextButton(onClick = { controller.postponeSupport(Support.LATER) }) { Text("Plus tard") }
-            TextButton(onClick = { controller.postponeSupport(Support.DONE) }) { Text("J’ai déjà donné") }
+            FlowRow {
+                TextButton(onClick = { controller.postponeSupport(Support.LATER) }) { Text("Plus tard") }
+                TextButton(onClick = { controller.postponeSupport(Support.DONE) }) { Text("J’ai déjà donné") }
+            }
         }
     }
 }

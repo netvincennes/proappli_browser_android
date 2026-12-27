@@ -159,6 +159,9 @@ data class TabState(
     val blockedOnPage: Int = 0,
     val internal: InternalPage? = InternalPage.HOME,
     val unavailableUri: String = "",
+    /** Site resté ouvert derrière une page pb:// : « Précédent » depuis l'accueil y revient. */
+    val behindUrl: String = "",
+    val behindTitle: String = "",
 )
 
 data class Nip07Prompt(
@@ -650,6 +653,8 @@ class BrowserController(val activity: Activity) {
             it.copy(
                 url = url,
                 internal = null,
+                behindUrl = "",
+                behindTitle = "",
                 isLoading = true,
                 blockedOnPage = 0,
                 unavailableUri = "",
@@ -702,6 +707,8 @@ class BrowserController(val activity: Activity) {
         }
         updateTab(tabId) {
             it.copy(
+                behindUrl = if (it.internal == null) it.url else it.behindUrl,
+                behindTitle = if (it.internal == null) it.title else it.behindTitle,
                 internal = page,
                 url = pbUrl,
                 title = titleFor(page),
@@ -766,6 +773,18 @@ class BrowserController(val activity: Activity) {
             return true
         }
         val wv = webViews[tab.id] ?: return false
+        if (tab.internal == InternalPage.HOME) {
+            if (tab.behindUrl.isEmpty()) return false
+            updateTab(tab.id) {
+                it.copy(
+                    internal = null, url = wv.url ?: it.behindUrl, title = it.behindTitle,
+                    behindUrl = "", behindTitle = "", isLoading = false,
+                    canGoBack = wv.canGoBack(), canGoForward = wv.canGoForward(),
+                )
+            }
+            showActiveWebView()
+            return true
+        }
         if (wv.canGoBack()) {
             wv.goBack()
             return true
