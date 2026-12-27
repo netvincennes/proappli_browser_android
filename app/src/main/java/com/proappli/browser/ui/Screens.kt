@@ -114,6 +114,7 @@ fun HomeScreen(controller: BrowserController) {
             },
         )
         Spacer(Modifier.height(16.dp))
+        SupportCard(controller)
         Text("Accès rapides", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -349,6 +350,8 @@ fun AboutScreen(controller: BrowserController) {
         OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) {
             Text(if (fr) "Retour à l'accueil" else "Back to home")
         }
+        Spacer(Modifier.height(20.dp))
+        CompanyBox(controller, fr)
         Spacer(Modifier.height(20.dp))
         Column(Modifier.onGloballyPositioned { creditsY = it.positionInParent().y.toInt() }) {
             Text(if (fr) "Crédits" else "Credits", style = MaterialTheme.typography.titleLarge)

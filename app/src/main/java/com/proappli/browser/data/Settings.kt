@@ -40,6 +40,7 @@ data class BrowserSettings(
     val theme_id: String = "nordic-frost",
     val update_check: String = "ask", // ask | on | off
     val update_dismissed: String = "",
+    val support_next: Long = 0, // date (secondes) de la prochaine demande de soutien ; 0 = pas encore fixée
     val donation_lud16: String = "proappli@blink.sv",
     val donation_npub: String = "npub1jj9cn042kzz3gczm4k6j9awzl448xzprj6jnmyq9wawxzuyqz5rsh4rp34",
     val blossom_server_url: String = "https://blossom.primal.net",
@@ -78,6 +79,7 @@ class SettingsStore(private val file: File) {
                 update_check = o.optString("update_check", d.update_check)
                     .takeIf { it == "ask" || it == "on" || it == "off" } ?: d.update_check,
                 update_dismissed = o.optString("update_dismissed", d.update_dismissed),
+                support_next = o.optLong("support_next", d.support_next),
                 donation_lud16 = o.optString("donation_lud16", d.donation_lud16),
                 donation_npub = o.optString("donation_npub", d.donation_npub),
                 blossom_server_url = o.optString("blossom_server_url", d.blossom_server_url)
@@ -115,6 +117,7 @@ class SettingsStore(private val file: File) {
         o.put("theme_id", s.theme_id)
         o.put("update_check", s.update_check)
         o.put("update_dismissed", s.update_dismissed)
+        o.put("support_next", s.support_next)
         o.put("donation_lud16", s.donation_lud16)
         o.put("donation_npub", s.donation_npub)
         o.put("blossom_server_url", s.blossom_server_url)

@@ -125,7 +125,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 
-enum class InternalPage { HOME, PLAY, ZAPS, FEED, DM, CONTACTS, PASSWORDS, WEATHER, MUSIC, NEWS, BOOKS, TV, FILES, UPDATE, DNS, ABOUT, BOOKMARKS, HISTORY, SETTINGS, NOSTR, UNAVAILABLE }
+enum class InternalPage { HOME, PLAY, DONATE, ZAPS, FEED, DM, CONTACTS, PASSWORDS, WEATHER, MUSIC, NEWS, BOOKS, TV, FILES, UPDATE, DNS, ABOUT, BOOKMARKS, HISTORY, SETTINGS, NOSTR, UNAVAILABLE }
 
 data class PrivateDnsState(val supported: Boolean, val active: Boolean, val serverName: String?)
 
@@ -433,6 +433,7 @@ class BrowserController(val activity: Activity) {
         InternalPage.BOOKS -> "Livres"
         InternalPage.TV -> "TV en direct"
         InternalPage.FILES -> "Mes fichiers"
+        InternalPage.DONATE -> "Soutenir le projet"
         InternalPage.ZAPS -> "Zaps"
         InternalPage.FEED -> "Fil public"
         InternalPage.DM -> "Messages privés"
@@ -682,6 +683,7 @@ class BrowserController(val activity: Activity) {
             clean == "pb://books" || clean.startsWith("pb://books?") -> page = InternalPage.BOOKS
             clean == "pb://files" || clean.startsWith("pb://files?") -> page = InternalPage.FILES
             clean == "pb://tv" || clean.startsWith("pb://tv?") -> page = InternalPage.TV
+            clean == "pb://donate" || clean.startsWith("pb://donate?") -> page = InternalPage.DONATE
             clean == "pb://zaps" || clean.startsWith("pb://zaps?") || clean == "pb:zaps" || clean.startsWith("pb:zaps?") -> page = InternalPage.ZAPS
             clean == "pb://feed" || clean.startsWith("pb://feed?") -> page = InternalPage.FEED
             clean == "pb://dm" || clean.startsWith("pb://dm?") -> page = InternalPage.DM
@@ -2471,6 +2473,11 @@ class BrowserController(val activity: Activity) {
         if (mode !in setOf("ask", "on", "off")) return
         updateSettings(settings.copy(update_check = mode))
         if (mode == "on") checkForUpdates(force = false, userInitiated = false)
+    }
+
+    /** Reporte la demande de soutien de l'accueil. */
+    fun postponeSupport(seconds: Long) {
+        updateSettings(settings.copy(support_next = System.currentTimeMillis() / 1000 + seconds))
     }
 
     fun dismissUpdateAvailable(openPage: Boolean) {

@@ -103,6 +103,7 @@ fun BrowserApp(controller: BrowserController) {
                 when (active.internal) {
                     InternalPage.HOME -> HomeScreen(controller)
                     InternalPage.PLAY -> PlayScreen(controller)
+                    InternalPage.DONATE -> DonateScreen(controller)
                     InternalPage.ZAPS -> ZapsScreen(controller)
                     InternalPage.FEED -> FeedScreen(controller)
                     InternalPage.DM -> DmScreen(controller)
@@ -450,6 +451,10 @@ private fun AddressBar(controller: BrowserController, active: TabState?) {
                 DropdownMenuItem(
                     text = { Text("Mises à jour") },
                     onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://update") },
+                )
+                DropdownMenuItem(
+                    text = { Text("Soutenir le projet") },
+                    onClick = { menuOpen = false; controller.openInternal(controller.activeTabId, "pb://donate") },
                 )
                 DropdownMenuItem(
                     text = { Text("Signaler un bug / une idée") },
