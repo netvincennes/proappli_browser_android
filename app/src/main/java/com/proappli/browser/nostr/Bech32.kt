@@ -161,4 +161,14 @@ object Bech32 {
             else -> normalizePubkeyHex(v)
         }
     }
+
+    private val ADDRESS = Regex("npub1[02-9ac-hj-np-z]{58}|nprofile1[02-9ac-hj-np-z]{50,}", RegexOption.IGNORE_CASE)
+
+    /** Première adresse valide d'un texte quelconque (SMS, e-mail, lien nostr:) ; "" sinon. Même coupée sur deux lignes. */
+    fun findAddress(text: String): String =
+        sequenceOf(text, text.replace(Regex("[\\s>]+"), ""))
+            .flatMap { ADDRESS.findAll(it) }
+            .map { it.value.lowercase() }
+            .firstOrNull { runCatching { pubhexFromAny(it) }.isSuccess }
+            .orEmpty()
 }

@@ -470,6 +470,15 @@ fun SettingsScreen(controller: BrowserController) {
         }
 
         Spacer(Modifier.height(12.dp))
+        Text("Intelligence artificielle", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Pour analyser vos livres, avec votre compte OpenRouter ou votre propre serveur.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedButton(onClick = { controller.openInternal(controller.activeTabId, "pb://ai") }) { Text("Choisir l’IA") }
+
+        Spacer(Modifier.height(12.dp))
         Text("Listes de blocage", style = MaterialTheme.typography.titleMedium)
         listInfos.forEach { info ->
             Row(

@@ -275,6 +275,14 @@ class IdentityStore(
     }
 
     @Synchronized
+    /** Nom ou pseudo local d'un compte ; peut être vide. */
+    fun rename(id: String, name: String) {
+        val d = load()
+        if (d.identities.none { it.id == id }) return
+        data = StoreData(d.activeId, d.identities.map { if (it.id == id) it.copy(name = name.trim().take(60)) else it })
+        save()
+    }
+
     fun setActive(id: String) {
         val d = load()
         if (id == ANON_ID || d.identities.any { it.id == id }) {

@@ -37,9 +37,14 @@ import com.proappli.browser.browser.BrowserController
 fun ContactsScreen(controller: BrowserController) {
     var name by remember { mutableStateOf("") }
     var value by remember { mutableStateOf("") }
+    var shown by remember { mutableStateOf<String?>(null) }
     var notes by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) { controller.loadContacts() }
+    // Adresse partagée depuis une autre application, même si cette page était déjà ouverte.
+    LaunchedEffect(controller.sharedAddress) {
+        if (controller.sharedAddress.isNotEmpty()) value = controller.takeSharedAddress()
+    }
 
     Column(
         Modifier
@@ -49,16 +54,22 @@ fun ContactsScreen(controller: BrowserController) {
     ) {
         Text("Contacts", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(
-            "Carnet local (browser.db, table _contacts, même format que Linux/Windows). " +
-                "Les profils rencontrés sur Nostr y sont associés automatiquement ; vos ajouts manuels ne sont pas écrasés.",
+            "Votre carnet reste sur ce téléphone.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(12.dp))
+        if (value.isNotEmpty()) {
+            AddContact(controller, name, { name = it }, value, { value = it }, notes, { notes = it })
+            Spacer(Modifier.height(16.dp))
+        }
+        MyAddresses(controller)
+        Spacer(Modifier.height(16.dp))
+        Text("Mes contacts", style = MaterialTheme.typography.titleMedium)
 
         if (controller.contacts.isEmpty()) {
             Text(
-                "Aucun contact enregistré. Ajoutez un contact avec son npub, son nprofile ou sa clé hex.",
+                "Aucun contact. Demandez son adresse à la personne, puis collez-la ou scannez son QR code ci-dessous.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -101,10 +112,16 @@ fun ContactsScreen(controller: BrowserController) {
                                 modifier = Modifier.weight(1f),
                             ) { Text("Écrire") }
                             OutlinedButton(
+                                onClick = { shown = if (shown == contact.pubkey) null else contact.pubkey },
+                                enabled = npub.isNotBlank(),
+                                modifier = Modifier.weight(1f),
+                            ) { Text("Adresse") }
+                            OutlinedButton(
                                 onClick = { controller.deleteContact(contact.pubkey) },
                                 modifier = Modifier.weight(1f),
-                            ) { Text("Supprimer") }
+                            ) { Text("Suppr.") }
                         }
+                        if (shown == contact.pubkey) AddressCard(controller, npub, mine = false)
                     }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 2.dp))
@@ -112,46 +129,7 @@ fun ContactsScreen(controller: BrowserController) {
         }
 
         Spacer(Modifier.height(16.dp))
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(Modifier.padding(12.dp)) {
-                Text("Ajouter un contact", style = MaterialTheme.typography.titleMedium)
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Nom (ex. David)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
-                OutlinedTextField(
-                    value = value,
-                    onValueChange = { value = it },
-                    label = { Text("npub1… / nprofile1… / clé hex") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
-                OutlinedTextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text("Note (facultatif)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
-                Spacer(Modifier.height(6.dp))
-                Button(
-                    onClick = {
-                        if (controller.addContact(name, value, notes)) {
-                            name = ""; value = ""; notes = ""
-                        }
-                    },
-                    enabled = value.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("Ajouter le contact") }
-            }
-        }
+        if (value.isEmpty()) AddContact(controller, name, { name = it }, value, { value = it }, notes, { notes = it })
         Spacer(Modifier.height(8.dp))
         Text(
             "Pour démarrer une conversation : bouton « Écrire » sur un contact, ou page Messages privés. " +
@@ -162,6 +140,38 @@ fun ContactsScreen(controller: BrowserController) {
         Spacer(Modifier.height(16.dp))
         OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) {
             Text("Retour à l'accueil")
+        }
+    }
+}
+
+@Composable
+private fun AddContact(
+    controller: BrowserController,
+    name: String, onName: (String) -> Unit,
+    value: String, onValue: (String) -> Unit,
+    notes: String, onNotes: (String) -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Text("Ajouter un contact", style = MaterialTheme.typography.titleMedium)
+            Text("Copiez le message reçu en entier puis touchez Coller, ou scannez le QR code de la personne.", style = MaterialTheme.typography.bodySmall)
+            AddressField(controller, value, onValue)
+            OutlinedTextField(name, onName, label = { Text("Nom (ex. David)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(notes, onNotes, label = { Text("Note (facultatif)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Spacer(Modifier.height(6.dp))
+            Button(
+                onClick = {
+                    if (controller.addContact(name, value, notes)) {
+                        onName(""); onValue(""); onNotes("")
+                    }
+                },
+                enabled = value.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Ajouter le contact") }
         }
     }
 }

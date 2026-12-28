@@ -198,7 +198,16 @@ class BooksController(private val context: Context, private val scope: Coroutine
         refresh()
     }
 
+    /** Texte entier d'un livre, pour l'IA. Hors du fil principal. */
+    fun read(it: BookItem): BookContent = BookReader.open(store.file(it) ?: throw BookException("Le fichier de ce livre est introuvable."), it.title)
+
     // ---- lecture ----
+
+    /** Ouvre le livre à un passage cité par l'IA. */
+    fun openAt(it: BookItem, ch: Int, para: Int) {
+        change { store.setPos(it, ch, para) }
+        open(it)
+    }
 
     fun open(it: BookItem) {
         val f = store.file(it) ?: return

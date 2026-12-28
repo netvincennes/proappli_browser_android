@@ -125,7 +125,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 
-enum class InternalPage { HOME, PLAY, DONATE, ZAPS, FEED, DM, CONTACTS, PASSWORDS, WEATHER, MUSIC, NEWS, BOOKS, TV, FILES, UPDATE, DNS, ABOUT, BOOKMARKS, HISTORY, SETTINGS, NOSTR, UNAVAILABLE }
+enum class InternalPage { HOME, PLAY, DONATE, ZAPS, FEED, DM, CONTACTS, PASSWORDS, WEATHER, MUSIC, NEWS, BOOKS, AI, TV, FILES, UPDATE, DNS, ABOUT, BOOKMARKS, HISTORY, SETTINGS, NOSTR, UNAVAILABLE }
 
 data class PrivateDnsState(val supported: Boolean, val active: Boolean, val serverName: String?)
 
@@ -205,6 +205,9 @@ class BrowserController(val activity: Activity) {
 
     /** Livres (pb://books). */
     val books = BooksController(appContext, scope, File(paths.profileDir, "books"), ::toast)
+
+    /** IA choisie par l'utilisateur (pb://ai) et analyse d'un livre entier. */
+    val ai = AiController(scope, paths.profileDir, books, ::toast)
 
     /** Dossier proappli/monapp de l'utilisateur (pb://files). */
     val files = FilesController(appContext, scope, paths.profileDir, books, ::toast, { bookmarks.toList() }) { l ->
@@ -434,6 +437,7 @@ class BrowserController(val activity: Activity) {
         InternalPage.MUSIC -> "Radios"
         InternalPage.NEWS -> "Actualités"
         InternalPage.BOOKS -> "Livres"
+        InternalPage.AI -> "Intelligence artificielle"
         InternalPage.TV -> "TV en direct"
         InternalPage.FILES -> "Mes fichiers"
         InternalPage.DONATE -> "Soutenir le projet"
@@ -686,6 +690,7 @@ class BrowserController(val activity: Activity) {
             clean == "pb://music" || clean.startsWith("pb://music?") -> page = InternalPage.MUSIC
             clean == "pb://news" || clean.startsWith("pb://news?") -> page = InternalPage.NEWS
             clean == "pb://books" || clean.startsWith("pb://books?") -> page = InternalPage.BOOKS
+            clean == "pb://ai" -> page = InternalPage.AI
             clean == "pb://files" || clean.startsWith("pb://files?") -> page = InternalPage.FILES
             clean == "pb://tv" || clean.startsWith("pb://tv?") -> page = InternalPage.TV
             clean == "pb://donate" || clean.startsWith("pb://donate?") -> page = InternalPage.DONATE
@@ -736,6 +741,16 @@ class BrowserController(val activity: Activity) {
         if (page == InternalPage.FILES) files.open()
     }
 
+    /** Livre entier dans l'IA. La discussion est gardée, donc jamais depuis un onglet privé. */
+    fun analyseBook(book: com.proappli.browser.data.BookItem) {
+        if (activeTab()?.isPrivate == true) {
+            toast("En navigation privée, rien n’est enregistré : utilisez un onglet normal pour analyser un livre.")
+            return
+        }
+        books.close()
+        ai.open(book)
+    }
+
     fun goHome() = openInternal(activeTabId, "pb://home")
 
     fun goBack(): Boolean {
@@ -765,6 +780,10 @@ class BrowserController(val activity: Activity) {
         val tab = activeTab() ?: return false
         if (tab.internal == InternalPage.BOOKS && books.reading != null) {
             books.close()       // du livre à la bibliothèque
+            return true
+        }
+        if (tab.internal == InternalPage.BOOKS && ai.book != null) {
+            ai.back()
             return true
         }
         if (tab.internal == InternalPage.FILES && files.up()) return true
@@ -818,12 +837,70 @@ class BrowserController(val activity: Activity) {
         }
     }
 
+    // ---- échanger une adresse Nostr ----
+
+    var sharedAddress by mutableStateOf("")
+        private set
+
+    /** Adresse reçue d'une autre application : proposée une fois dans « Ajouter un contact ». */
+    fun takeSharedAddress(): String = sharedAddress.also { sharedAddress = "" }
+
+    private fun openSharedAddress(text: String): Boolean {
+        val address = Bech32.findAddress(text)
+        if (address.isEmpty()) return false
+        sharedAddress = address
+        newTab(url = "pb://contacts", select = true)
+        return true
+    }
+
+    private fun addressMessage(npub: String): String =
+        "Bonjour, voici mon adresse pour m'écrire en privé avec Private Browser :\n\n$npub\n\n" +
+            "Copiez ce message, puis dans Private Browser ouvrez « Contacts » et touchez « Coller ».\n" +
+            "Pour installer Private Browser : https://proappli.com"
+
+    fun shareAddress(npub: String) {
+        try {
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_SUBJECT, "Mon adresse Private Browser")
+                .putExtra(Intent.EXTRA_TEXT, addressMessage(npub))
+            activity.startActivity(Intent.createChooser(send, "Partager mon adresse"))
+        } catch (_: Exception) {
+            toast("Partage indisponible")
+        }
+    }
+
+    /** scheme : "smsto:" ou "mailto:". L'utilisateur choisit le destinataire et envoie lui-même. */
+    fun sendAddressBy(scheme: String, npub: String) {
+        val message = addressMessage(npub)
+        try {
+            activity.startActivity(
+                Intent(Intent.ACTION_SENDTO, Uri.parse(scheme))
+                    .putExtra("sms_body", message)
+                    .putExtra(Intent.EXTRA_SUBJECT, "Mon adresse Private Browser")
+                    .putExtra(Intent.EXTRA_TEXT, message)
+            )
+        } catch (_: Exception) {
+            copyToClipboard("Adresse", message)
+            toast("Aucune application trouvée : le message est copié")
+        }
+    }
+
+    fun renameIdentity(id: String, name: String) {
+        identityStore.rename(id, name)
+        refreshIdentities()
+        toast("Nom enregistré")
+    }
+
     fun openFromIntent(intent: Intent?) {
         if (intent == null) return
         // Lien ou texte partagé depuis une autre application (feuille de partage Android).
         if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
             val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
             if (text.isEmpty()) return
+            if (openSharedAddress(text)) {
+                intent.action = null
+                return
+            }
             val m = Regex("https?://[^\\s<>\"']+").find(text)
             val target = m?.value ?: text
             val cur = activeTab()
@@ -838,6 +915,11 @@ class BrowserController(val activity: Activity) {
         val data = intent.data ?: return
         if (intent.action != Intent.ACTION_VIEW) return
         val scheme = data.scheme?.lowercase() ?: return
+        if (scheme == "nostr") {
+            openSharedAddress(data.toString())
+            intent.data = null
+            return
+        }
         if (scheme != "http" && scheme != "https") return
         val url = data.toString()
         val cur = activeTab()
@@ -1678,9 +1760,9 @@ class BrowserController(val activity: Activity) {
 
     fun addContact(name: String, value: String, notes: String = ""): Boolean {
         val pk = try {
-            Bech32.pubhexFromAny(value)
+            Bech32.pubhexFromAny(Bech32.findAddress(value).ifEmpty { value })
         } catch (_: Exception) {
-            toast("Clé invalide (npub, nprofile ou hex attendu)")
+            toast("Adresse invalide : elle commence par npub1")
             return false
         }
         val npub = try {
@@ -1716,7 +1798,7 @@ class BrowserController(val activity: Activity) {
 
     fun openDmWith(pubkey: String) {
         val pk = try {
-            Bech32.pubhexFromAny(pubkey)
+            Bech32.pubhexFromAny(Bech32.findAddress(pubkey).ifEmpty { pubkey })
         } catch (_: Exception) {
             toast("Destinataire invalide")
             return
@@ -3635,6 +3717,7 @@ class BrowserController(val activity: Activity) {
         } catch (_: Exception) {
         }
         try {
+            ai.shutdown()
             books.shutdown()
             tv.shutdown()
             exoPlayer?.release()

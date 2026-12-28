@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -113,7 +114,7 @@ fun DmScreen(controller: BrowserController) {
                 Text("Conversations", style = MaterialTheme.typography.titleMedium)
                 if (controller.dmPeers.isEmpty()) {
                     Text(
-                        "Aucune conversation. Touchez Synchroniser ou ouvrez une conversation avec une clé npub.",
+                        "Aucune conversation. Touchez Synchroniser, ou écrivez à quelqu'un ci-dessous.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -149,13 +150,7 @@ fun DmScreen(controller: BrowserController) {
                 }
                 Spacer(Modifier.height(16.dp))
                 Text("Nouvelle conversation", style = MaterialTheme.typography.titleMedium)
-                OutlinedTextField(
-                    value = newPeer,
-                    onValueChange = { newPeer = it },
-                    label = { Text("npub1… / nprofile1… / clé hex du destinataire") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
+                AddressField(controller, newPeer) { newPeer = it }
                 Spacer(Modifier.height(6.dp))
                 Button(
                     onClick = {
@@ -165,6 +160,8 @@ fun DmScreen(controller: BrowserController) {
                     enabled = newPeer.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Ouvrir la conversation") }
+                Spacer(Modifier.height(16.dp))
+                MyAddresses(controller)
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { controller.selectDmPeer(null) }) { Text("← Conversations") }
@@ -198,7 +195,7 @@ fun DmScreen(controller: BrowserController) {
                                 modifier = Modifier.fillMaxWidth(0.86f),
                             ) {
                                 Column(Modifier.padding(8.dp)) {
-                                    Text(msg.content, style = MaterialTheme.typography.bodyMedium)
+                                    SelectionContainer { Text(msg.content, style = MaterialTheme.typography.bodyMedium) }
                                     Text(
                                         formatFeedTime(msg.createdAt) + " · " + msg.kind +
                                             (if (msg.ok) "" else " · non envoyé"),

@@ -1,11 +1,22 @@
 # ProAppli Private Browser — Android (com.proappli.browser)
 
-Version Android **0.10.6** du navigateur libre et local-first de ProAppli.
+Version Android **0.11.0** du navigateur libre et local-first de ProAppli.
 Application Kotlin/Compose avec **Android System WebView** (Chromium), **Nostr (NIP-07, relais, fil, messages privés, contacts)** et **zaps Lightning**.
 
 - Paquet : `com.proappli.browser` — libellé : « Private Browser »
 - Licence : GPL-3.0-or-later (voir LICENSE ; la partie serveur `proappli.com` est AGPL-3.0-or-later)
 - Signature release : clé officielle Proappli (`~/.android/proappli-release.keystore`), même certificat que Talk.
+
+## Nouveautés 0.11.0
+
+- **Échanger son adresse Nostr** (Contacts, Messages privés) : QR code, partage Android, SMS, e-mail, copie. « Coller » retrouve l'adresse dans un message entier, « Scanner » lit le QR code. Une adresse partagée depuis une autre application, ou un lien `nostr:`, ouvre l'ajout de contact.
+- **Mes adresses** : les comptes de l'utilisateur dans Contacts, avec nom ou pseudo facultatif.
+- **IA pour les livres** : bouton « Analyser avec l'IA » dans « Mes livres » et pendant la lecture. Questions sur le livre entier, avec les passages cités, et résumé. Refusé depuis un onglet privé.
+- **Choix de l'IA `pb://ai`** (Paramètres) : compte OpenRouter, ou serveur de l'utilisateur (Ollama ou compatible). Clés chiffrées par Android Keystore dans `profiles/default/ia.json`.
+- `data/Ai.kt` : `http://` accepté seulement vers le réseau local, aucune redirection suivie, `data_collection: deny` sur OpenRouter (sauf modèles gratuits, avec avertissement). Serveur sans carte graphique : textes plus courts. Modèle « cloud » d'Ollama : signalé.
+- `BookIndex` : recherche par mots dans tout le livre, aidée par des mots proposés par l'IA. Discussions gardées dans `profiles/default/livres-ia.json`, effacées avec le livre.
+- Essai réel facultatif : `AiTest.essai_reel` (variables `IA_LIVRE`, `IA_QUESTIONS`, puis `IA_CLE`, ou `IA_SERVEUR` et `IA_MODELE`).
+- Pas encore sur Android : Atelier, projets, recherche par le sens, IA dans le téléphone.
 
 ## Nouveautés 0.10.6
 

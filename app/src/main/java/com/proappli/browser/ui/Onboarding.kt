@@ -192,7 +192,7 @@ fun NostrImportControls(
     ) { Text("Importer") }
 }
 
-private fun readClipboard(context: Context): String? {
+internal fun readClipboard(context: Context): String? {
     return try {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
@@ -211,7 +211,7 @@ fun rememberQrScanner(onResult: (String) -> Unit): () -> Unit {
     val scanOptions = remember {
         ScanOptions()
             .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-            .setPrompt("Scannez un QR code Nostr (npub, nsec, nprofile)")
+            .setPrompt("Visez le QR code")
             .setBeepEnabled(false)
             .setOrientationLocked(false)
     }

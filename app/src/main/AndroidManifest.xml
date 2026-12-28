@@ -67,6 +67,13 @@
                 <data android:scheme="http" />
                 <data android:scheme="https" />
             </intent-filter>
+            <!-- Adresse Nostr (QR code ou lien nostr:) : proposée dans Contacts. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="nostr" />
+            </intent-filter>
             <!-- Éligibilité au rôle de navigateur par défaut (Android 10+). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

@@ -61,7 +61,8 @@ import kotlinx.coroutines.flow.collectLatest
 fun BooksScreen(controller: BrowserController) {
     val books = controller.books
     LaunchedEffect(Unit) { books.load() }
-    if (books.reading != null && books.content != null) BookReaderScreen(books) else BooksHome(controller, books)
+    if (books.reading != null && books.content != null) BookReaderScreen(controller, books) else if (controller.ai.book != null) BookAiScreen(controller)
+    else BooksHome(controller, books)
 }
 
 @Composable
@@ -171,6 +172,9 @@ private fun BooksHome(controller: BrowserController, books: BooksController) {
                             onClick = { controller.newTab(url = b.page) }, modifier = Modifier.named("Voir la page dans un nouvel onglet : ${b.title}"),
                         ) { Text("Voir la page") }
                     }
+                    if (b.file.isNotEmpty()) {
+                        OutlinedButton(onClick = { controller.analyseBook(b) }, modifier = Modifier.named("Analyser avec l’IA : ${b.title}")) { Text("Analyser avec l’IA") }
+                    }
                     OutlinedButton(
                         onClick = { books.toggleFavorite(b) }, modifier = Modifier.named((if (b.favorite) "Retirer des favoris : " else "Ajouter aux favoris : ") + b.title),
                     ) { Text(if (b.favorite) "★ Favori" else "☆ Favori") }
@@ -204,7 +208,7 @@ private fun BooksHome(controller: BrowserController, books: BooksController) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BookReaderScreen(books: BooksController) {
+private fun BookReaderScreen(controller: BrowserController, books: BooksController) {
     val item = books.reading ?: return
     val content = books.content ?: return
     val chapter = content.chapters[books.chapter]
@@ -235,7 +239,8 @@ private fun BookReaderScreen(books: BooksController) {
                 }
                 TextButton(onClick = { books.resize(-2) }, modifier = Modifier.named("Texte plus petit")) { Text("A−") }
                 TextButton(onClick = { books.resize(2) }, modifier = Modifier.named("Texte plus grand")) { Text("A+") }
-                TextButton(onClick = { books.close() }) { Text("Mes livres") }
+                OutlinedButton(onClick = { controller.analyseBook(item) }) { Text("Analyser avec l’IA") }
+                TextButton(onClick = { books.close() }) { Text(if (controller.ai.book != null) "Retour à l’IA" else "Mes livres") }
             }
         }
         HorizontalDivider()

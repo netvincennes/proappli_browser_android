@@ -109,6 +109,7 @@ fun BrowserApp(controller: BrowserController) {
                     InternalPage.MUSIC -> MusicScreen(controller)
                     InternalPage.NEWS -> NewsScreen(controller)
                     InternalPage.BOOKS -> BooksScreen(controller)
+                    InternalPage.AI -> AiScreen(controller)
                     InternalPage.TV -> TvScreen(controller)
                     InternalPage.FILES -> FilesScreen(controller)
                     InternalPage.UPDATE -> UpdateScreen(controller)
