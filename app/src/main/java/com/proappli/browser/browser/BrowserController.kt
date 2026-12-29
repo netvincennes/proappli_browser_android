@@ -216,6 +216,9 @@ class BrowserController(val activity: Activity) {
         bookmarksStore.save(l)
     }
 
+    /** Recherche par mots dans les actualités (pb://news). */
+    val newsSearch = NewsSearchController(scope, File(paths.profileDir, "news_search.json"), ::toast)
+
     /** Télévision en direct (pb://tv). */
     val tv = TvController(appContext, scope, paths.profileDir, ::toast) { stopRadio() }
     private val recordedHosts: MutableSet<String> = Collections.synchronizedSet(HashSet())
@@ -948,6 +951,7 @@ class BrowserController(val activity: Activity) {
         s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
     private fun clearPrivateData() {
+        newsSearch.forgetPrivate()
         try {
             CookieManager.getInstance().removeAllCookies(null)
             CookieManager.getInstance().flush()

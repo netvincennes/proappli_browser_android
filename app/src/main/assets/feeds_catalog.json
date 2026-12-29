@@ -56,7 +56,7 @@
  },
  {
   "name": "L'Humanité",
-  "url": "https://www.humanite.fr/rss.xml",
+  "url": "https://www.humanite.fr/feed",
   "category": "Actualité générale FR"
  },
  {
@@ -266,7 +266,7 @@
  },
  {
   "name": "Clubic",
-  "url": "https://www.clubic.com/feed/",
+  "url": "https://www.clubic.com/feed/rss",
   "category": "Tech FR"
  },
  {
@@ -471,7 +471,7 @@
  },
  {
   "name": "Capital",
-  "url": "https://www.capital.fr/rss",
+  "url": "https://feed.prismamediadigital.com/v1/cap/rss",
   "category": "Économie et finance"
  },
  {
