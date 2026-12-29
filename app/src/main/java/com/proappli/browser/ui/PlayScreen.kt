@@ -35,6 +35,7 @@ data class PlayGame(val name: String, val url: String, val desc: String, val ico
 val PLAY_GAMES: List<PlayGame> = listOf(
     PlayGame("Échecs", "https://proappli.com/_play/chess/", "Jeu en ligne · identité Nostr, classement", "♟️"),
     PlayGame("Glouton", "https://proappli.com/_play/pacman/", "Labyrinthe dans l'esprit de Pac-Man, au doigt ou à la manette.", "👻"),
+    PlayGame("JetDave", "https://proappli.com/_play/jetdave/", "Plateforme et jet pack : 32 niveaux, 8 boss, au doigt ou à la manette.", "🧑‍🚀"),
     PlayGame("Heal Battle", "https://proappli.com/healbattle/webpages/", "Jeu de cartes : remèdes contre problèmes.", "🌿"),
     PlayGame("Jeu de cartes", "https://proappli.com/play-cards.html", "Jeu de cartes en ligne.", "🃏"),
     PlayGame("Quiz", "https://proappli.com/_play/quiz/", "Quiz multijoueur Nostr : chrono, bonus, classement", "🧠"),
