@@ -89,7 +89,7 @@ object NewsSearch {
         }
     }
 
-    private fun plain(s: String, limit: Int): String =
+    internal fun plain(s: String, limit: Int): String =
         SPACES.replace(unescape(TAG.replace(unescape(s), " ")), " ").trim().take(limit)
 
     private val MONTHS = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
@@ -140,7 +140,7 @@ object NewsSearch {
     }
 
     /** Fin d'une balise ouverte en [from], sans s'arrêter sur un « > » entre guillemets. */
-    private fun tagEnd(s: String, from: Int): Int {
+    internal fun tagEnd(s: String, from: Int): Int {
         var quote = ' '
         for (i in from until minOf(s.length, from + 20_000)) {
             val c = s[i]
@@ -155,7 +155,7 @@ object NewsSearch {
 
     private val ATTRIBUTE = Regex("([A-Za-z_:][\\w:.-]*)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')")
 
-    private fun attribute(tag: String, name: String): String =
+    internal fun attribute(tag: String, name: String): String =
         ATTRIBUTE.findAll(tag).firstOrNull { it.groupValues[1].equals(name, true) }
             ?.let { unescape(it.groupValues[2] + it.groupValues[3]).trim() } ?: ""
 
@@ -345,7 +345,7 @@ object NewsSearch {
     }
 
     /** Télécharge un flux ; annuler la recherche coupe la connexion. */
-    private suspend fun download(url: String): ByteArray = suspendCancellableCoroutine { c ->
+    internal suspend fun download(url: String): ByteArray = suspendCancellableCoroutine { c ->
         val call = client.newCall(
             Request.Builder().url(url).header("User-Agent", "PrivateBrowser/0.1")
                 .header("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml, */*").build()

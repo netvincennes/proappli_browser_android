@@ -218,6 +218,7 @@ class BrowserController(val activity: Activity) {
 
     /** Recherche par mots dans les actualités (pb://news). */
     val newsSearch = NewsSearchController(scope, File(paths.profileDir, "news_search.json"), ::toast)
+    val podcasts = PodcastsController(scope, File(paths.profileDir, "podcasts.json"), appContext.assets, ::toast)
 
     /** Télévision en direct (pb://tv). */
     val tv = TvController(appContext, scope, paths.profileDir, ::toast) { stopRadio() }
@@ -343,6 +344,8 @@ class BrowserController(val activity: Activity) {
     var radioPlayingName by mutableStateOf<String?>(null)
         private set
     var radioStatus by mutableStateOf<String?>(null)
+        private set
+    var audioPaused by mutableStateOf(false)
         private set
     private var exoPlayer: ExoPlayer? = null
 
@@ -952,6 +955,7 @@ class BrowserController(val activity: Activity) {
 
     private fun clearPrivateData() {
         newsSearch.forgetPrivate()
+        podcasts.forgetPrivate()
         try {
             CookieManager.getInstance().removeAllCookies(null)
             CookieManager.getInstance().flush()
@@ -2377,6 +2381,10 @@ class BrowserController(val activity: Activity) {
                         }
                     }
 
+                    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                        audioPaused = !playWhenReady
+                    }
+
                     override fun onPlayerError(error: PlaybackException) {
                         radioStatus = "Lecture impossible : ${error.errorCodeName}"
                         radioPlayingUrl = null
@@ -2398,6 +2406,20 @@ class BrowserController(val activity: Activity) {
             radioStatus = "Lecture impossible : ${e.message ?: "erreur"}"
             toast(radioStatus!!)
         }
+    }
+
+    /** Position et durée du son en cours, en millisecondes ; null pour un direct. */
+    fun audioTime(): Pair<Long, Long>? = exoPlayer?.let { p ->
+        if (p.isCurrentMediaItemLive || p.duration <= 0) null else p.currentPosition to p.duration
+    }
+
+    fun seekAudio(ms: Long) {
+        val end = audioTime()?.second ?: return
+        exoPlayer?.seekTo(ms.coerceIn(0, end))
+    }
+
+    fun toggleAudioPause() {
+        exoPlayer?.let { if (it.playWhenReady) it.pause() else it.play() }
     }
 
     fun stopRadio() {

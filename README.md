@@ -7,6 +7,11 @@ Application Kotlin/Compose avec **Android System WebView** (Chromium), **Nostr (
 - Licence : GPL-3.0-or-later (voir LICENSE ; la partie serveur `proappli.com` est AGPL-3.0-or-later)
 - Signature release : clé officielle Proappli (`~/.android/proappli-release.keystore`), même certificat que Talk.
 
+## À venir
+
+- **Podcasts** dans `pb://music` : même liste prête que l'ordinateur (`assets/podcasts_presets.json`), recherche dans l'annuaire Apple Podcasts, ajout d'une adresse, épisodes avec pause, −15 s, +30 s et position. Abonnements dans `profiles/default/podcasts.json`.
+- **Radios** : Radio Courtoisie (direct).
+
 ## Nouveautés 0.12.1
 
 - Le jeu bébé (dès 2 ans) de `pb://play` s'ouvre maintenant depuis proappli.com.
