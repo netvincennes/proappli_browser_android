@@ -52,7 +52,7 @@ val PLAY_GAMES: List<PlayGame> = listOf(
     PlayGame("Turbo Tails", "https://turbo-tails.vercel.app/", "Course de karting.", "🏎️"),
     PlayGame("Smash Karts", "https://smashkarts.io/", "Course de karting multijoueur.", "🚗"),
     PlayGame("Flipper", "https://playboardgames.org/fr/play/pinball", "S'ouvre directement en plein écran.", "🎱"),
-    PlayGame("Jeu bébé (2 ans)", "https://legrandreveil.org/apps/jeuxbebe/draganddropbaby/index.html", "Glisser-déposer pour les tout-petits.", "🧸"),
+    PlayGame("Jeu bébé (2 ans)", "https://proappli.com/_play/babydrag/", "Glisser-déposer pour les tout-petits.", "🧸"),
     PlayGame("Scratch", "https://scratch.mit.edu/", "Créer et explorer des projets Scratch.", "🐱"),
     PlayGame("Blockyard", "https://blockyard.gg/", "Jeu de construction en ligne.", "🏗️"),
     PlayGame("Marble Descent", "https://1beebe.github.io/marble-descent/", "Guidez la bille dans la descente.", "🔮"),
