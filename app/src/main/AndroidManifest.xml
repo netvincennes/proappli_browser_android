@@ -67,6 +67,13 @@
                 <data android:scheme="http" />
                 <data android:scheme="https" />
             </intent-filter>
+            <!-- Livre EPUB ouvert depuis une autre application. Android demande à l'utilisateur quelle application choisir. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/epub+zip" />
+            </intent-filter>
             <!-- Adresse Nostr (QR code ou lien nostr:) : proposée dans Contacts. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

@@ -926,6 +926,16 @@ class BrowserController(val activity: Activity) {
             intent.data = null
             return
         }
+        if (scheme == "content") {
+            // Livre EPUB : jamais un fichier de nos propres fournisseurs, qu'une autre application n'a pas à désigner.
+            if (intent.type == "application/epub+zip" && data.authority?.startsWith(activity.packageName) != true) {
+                val tab = activeTab()
+                if (tab != null && tab.internal == InternalPage.HOME) openInternal(tab.id, "pb://books") else newTab(url = "pb://books", select = true)
+                books.import(data)
+            }
+            intent.data = null
+            return
+        }
         if (scheme != "http" && scheme != "https") return
         val url = data.toString()
         val cur = activeTab()

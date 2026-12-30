@@ -155,6 +155,10 @@ private fun BooksHome(controller: BrowserController, books: BooksController) {
             Button(onClick = { picker.launch(arrayOf("application/epub+zip", "text/plain", "application/octet-stream")) }) { Text("Ajouter un fichier") }
             OutlinedButton(onClick = { onlyFav = !onlyFav }) { Text(if (onlyFav) "Voir tous les livres" else "Voir les favoris") }
         }
+        Text(
+            "Pour lire vos fichiers .epub ici : touchez le fichier dans une autre application, choisissez Private Browser, puis « Toujours » si vous le souhaitez.",
+            style = MaterialTheme.typography.bodySmall,
+        )
         val shown = books.library.filter { !onlyFav || it.favorite }
         if (shown.isEmpty()) Text("Aucun livre ici pour le moment.", Modifier.padding(vertical = 8.dp))
         shown.forEach { b ->
