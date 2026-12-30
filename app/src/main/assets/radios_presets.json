@@ -181,6 +181,11 @@
  },
  {
   "country": "FR",
+  "name": "Radio Courtoisie",
+  "url": "https://ice.creacast.com/radio-courtoisie"
+ },
+ {
+  "country": "FR",
   "name": "Radio FG",
   "url": "https://radiofg.impek.com/fg"
  },
