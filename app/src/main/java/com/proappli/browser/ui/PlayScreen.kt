@@ -33,6 +33,7 @@ data class PlayGame(val name: String, val url: String, val desc: String, val ico
  * et l'identité Nostr active (window.__pb_profile / window.nostr).
  */
 val PLAY_GAMES: List<PlayGame> = listOf(
+    PlayGame("Taxi Gaga", "https://proappli.com/_play/taxigaga/", "Taxi déjanté dans les vraies rues de Paris, en 3D. Classement Nostr.", "🚕"),
     PlayGame("Échecs", "https://proappli.com/_play/chess/", "Jeu en ligne · identité Nostr, classement", "♟️"),
     PlayGame("Glouton", "https://proappli.com/_play/pacman/", "Labyrinthe dans l'esprit de Pac-Man, au doigt ou à la manette.", "👻"),
     PlayGame("JetDave", "https://proappli.com/_play/jetdave/", "Plateforme et jet pack : 32 niveaux, 8 boss, au doigt ou à la manette.", "🧑‍🚀"),
