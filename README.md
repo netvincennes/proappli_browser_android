@@ -1,13 +1,13 @@
 # ProAppli Private Browser — Android (com.proappli.browser)
 
-Version Android **0.14.1** du navigateur libre et local-first de ProAppli.
+Version Android **0.15.0** du navigateur libre et local-first de ProAppli.
 Application Kotlin/Compose avec **Android System WebView** (Chromium), **Nostr (NIP-07, relais, fil, messages privés, contacts)** et **zaps Lightning**.
 
 - Paquet : `com.proappli.browser` — libellé : « Private Browser »
 - Licence : GPL-3.0-or-later (voir LICENSE ; la partie serveur `proappli.com` est AGPL-3.0-or-later)
 - Signature release : clé officielle Proappli (`~/.android/proappli-release.keystore`), même certificat que Talk.
 
-## À venir
+## Nouveautés 0.15.0
 
 - **Son ou vidéo en texte** (Mes fichiers, bouton 📝) : tout se fait sur le téléphone, écran éteint si l'on veut. Modèle français, anglais, allemand, espagnol de 104 Mo, téléchargé une seule fois après accord et effaçable. Téléphones 64 bits ; l'application passe de 13 à 23 Mo.
 
