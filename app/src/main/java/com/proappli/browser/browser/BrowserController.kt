@@ -216,6 +216,9 @@ class BrowserController(val activity: Activity) {
         bookmarksStore.save(l)
     }
 
+    /** Son ou vidéo en texte, sur le téléphone (pb://files). */
+    val transcribe = TranscribeController(appContext, scope, ::toast) { name, text -> files.saveDocument(name, text) }
+
     /** Recherche par mots dans les actualités (pb://news). */
     val newsSearch = NewsSearchController(scope, File(paths.profileDir, "news_search.json"), ::toast)
     val podcasts = PodcastsController(scope, File(paths.profileDir, "podcasts.json"), appContext.assets, ::toast)

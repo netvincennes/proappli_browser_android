@@ -1,5 +1,8 @@
 package com.proappli.browser.ui
 
+import android.Manifest
+import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -41,6 +44,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -48,6 +53,8 @@ import androidx.compose.ui.unit.dp
 import com.proappli.browser.browser.BrowserController
 import com.proappli.browser.browser.FilesController
 import com.proappli.browser.data.FileEntry
+import com.proappli.browser.data.SpeechModel
+import com.proappli.browser.data.Transcript
 import com.proappli.browser.data.UserFolder
 
 private val LABELS = mapOf(
@@ -100,7 +107,7 @@ fun FilesScreen(controller: BrowserController) {
                 OutlinedButton(onClick = { files.up() }) { Text("Retour aux fichiers") }
                 OutlinedButton(onClick = { files.openWith(path) }) { Text("Ouvrir avec…") }
             }
-            SelectionContainer(Modifier.verticalScroll(rememberScrollState())) { Text(text, Modifier.padding(vertical = 10.dp)) }
+            SelectionContainer(Modifier.verticalScroll(rememberScrollState())) { Text(if (Transcript.isTranscript(path)) Transcript.readable(text) else text, Modifier.padding(vertical = 10.dp)) }
         }
         return
     }
@@ -109,6 +116,16 @@ fun FilesScreen(controller: BrowserController) {
     var q by rememberSaveable { mutableStateOf("") }
     var naming by remember { mutableStateOf<Pair<String, FileEntry?>?>(null) }
     var deleting by remember { mutableStateOf<FileEntry?>(null) }
+    val tr = controller.transcribe
+    var toText by remember { mutableStateOf<Pair<Uri, String>?>(null) }
+    var forget by remember { mutableStateOf(false) }
+    val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    fun transcribe(uri: Uri, name: String) {
+        if (Build.VERSION.SDK_INT >= 33) notify.launch(Manifest.permission.POST_NOTIFICATIONS)
+        tr.start(uri, name)
+    }
+    fun wanted(uri: Uri?, name: String) { if (uri != null) { if (tr.installed) transcribe(uri, name) else toText = uri to name } }
+    val media = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) wanted(it, files.nameOf(it)) }
     val add = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) files.import(it) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         item {
@@ -121,10 +138,26 @@ fun FilesScreen(controller: BrowserController) {
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { files.search(q) }, enabled = q.isNotBlank()) { Text("Chercher") }
+                    if (!private && tr.supported && !tr.running) OutlinedButton(onClick = { media.launch(arrayOf("audio/*", "video/*")) }) { Text("📝 Son ou vidéo en texte") }
                     if (files.path.isNotEmpty() || files.found.isNotEmpty()) OutlinedButton(onClick = { q = ""; files.up() }) { Text("↑ Remonter") }
                     if (!private) {
                         OutlinedButton(onClick = { naming = "" to null }) { Text("Nouveau projet") }
                         if (files.path.isNotEmpty() && files.found.isEmpty()) OutlinedButton(onClick = { add.launch(arrayOf("*/*")) }) { Text("Ajouter un fichier") }
+                    }
+                }
+                if (tr.status.isNotEmpty() && !private) Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                    Text(tr.status, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { if (!tr.running) liveRegion = LiveRegionMode.Polite })
+                    if (tr.running) {
+                        if (tr.percent >= 0) LinearProgressIndicator(progress = { tr.percent / 100f }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+                        else LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 6.dp))
+                        Text("Vous pouvez éteindre l’écran ou changer d’application.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (tr.running) OutlinedButton(onClick = { tr.stop() }) { Text("Arrêter") }
+                        else {
+                            tr.done?.let { p -> Button(onClick = { files.read(p) }) { Text("Ouvrir le texte") } }
+                            OutlinedButton(onClick = { tr.close() }) { Text("Fermer") }
+                        }
                     }
                 }
                 if (files.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 6.dp))
@@ -143,6 +176,9 @@ fun FilesScreen(controller: BrowserController) {
                     Text("${icon(e)}  ${label(e)}")
                     if (files.found.isNotEmpty()) Text(e.path, style = MaterialTheme.typography.bodySmall)
                 }
+                if (!e.dir && !private && tr.supported && Transcript.isMedia(e.name)) TextButton(
+                    onClick = { wanted(files.uri(e.path), e.name) }, enabled = !tr.running, modifier = Modifier.semantics { contentDescription = "Transcrire ${label(e)} en texte" },
+                ) { Text("📝") }
                 if (!FilesController.fixed(e) && !private) TextButton(
                     onClick = { menu = true }, modifier = Modifier.semantics { contentDescription = "Actions pour ${label(e)}" },
                 ) {
@@ -160,11 +196,32 @@ fun FilesScreen(controller: BrowserController) {
             Column(Modifier.padding(vertical = 14.dp)) {
                 Text("Dossier commun avec Proappli Talk si vous y avez choisi le même.", style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(6.dp))
+                if (tr.installed && !tr.running) OutlinedButton(onClick = { forget = true }, modifier = Modifier.fillMaxWidth()) { Text("Effacer le modèle de transcription (${tr.installedMb} Mo)") }
                 OutlinedButton(onClick = { pick.launch(null) }, modifier = Modifier.fillMaxWidth()) { Text("Choisir un autre dossier") }
                 OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) { Text("Retour à l'accueil") }
             }
         }
     }
+    toText?.let { (uri, name) ->
+        AlertDialog(
+            onDismissRequest = { toText = null },
+            title = { Text("Installer la transcription ?") },
+            text = {
+                Text("Pour écrire ce qui est dit dans vos sons et vidéos, l’application télécharge une seule fois ${SpeechModel.MEGABYTES} Mo (de préférence en Wi-Fi). " +
+                    "Ensuite tout se fait sur ce téléphone : rien n’est envoyé sur Internet.\n\nLangues : français, anglais, allemand, espagnol. " +
+                    "Le modèle vient de NVIDIA et suit ses conditions d’utilisation (NGC).")
+            },
+            confirmButton = { TextButton(onClick = { toText = null; transcribe(uri, name) }) { Text("Installer et transcrire") } },
+            dismissButton = { TextButton(onClick = { toText = null }) { Text("Annuler") } },
+        )
+    }
+    if (forget) AlertDialog(
+        onDismissRequest = { forget = false },
+        title = { Text("Effacer le modèle de transcription ?") },
+        text = { Text("Vos textes sont gardés. Il faudra télécharger le modèle de nouveau pour transcrire.") },
+        confirmButton = { TextButton(onClick = { forget = false; tr.remove() }) { Text("Effacer") } },
+        dismissButton = { TextButton(onClick = { forget = false }) { Text("Annuler") } },
+    )
     naming?.let { (start, e) ->
         var name by remember(e) { mutableStateOf(start) }
         AlertDialog(

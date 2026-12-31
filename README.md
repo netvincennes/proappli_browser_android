@@ -7,6 +7,10 @@ Application Kotlin/Compose avec **Android System WebView** (Chromium), **Nostr (
 - Licence : GPL-3.0-or-later (voir LICENSE ; la partie serveur `proappli.com` est AGPL-3.0-or-later)
 - Signature release : clé officielle Proappli (`~/.android/proappli-release.keystore`), même certificat que Talk.
 
+## À venir
+
+- **Son ou vidéo en texte** (Mes fichiers, bouton 📝) : tout se fait sur le téléphone, écran éteint si l'on veut. Modèle français, anglais, allemand, espagnol de 104 Mo, téléchargé une seule fois après accord et effaçable. Téléphones 64 bits ; l'application passe de 13 à 23 Mo.
+
 ## Nouveautés 0.14.1
 
 - Nouveau jeu Taxi Gaga dans `pb://play` : un taxi dans les vraies rues de Paris et de Vincennes, en 3D, au doigt ou à la manette.

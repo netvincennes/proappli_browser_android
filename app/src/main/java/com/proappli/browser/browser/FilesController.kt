@@ -258,6 +258,32 @@ class FilesController(
 
     fun newProject(name: String) = change("Projet créé", "documents") { it.newProject(name) }
 
+    /** Écrit un texte dans Projets et documents, sans rien remplacer. Renvoie son chemin, ou null. */
+    suspend fun saveDocument(name: String, text: String): String? {
+        val f = folder ?: return null
+        val made = withContext(IO) {
+            f.tree.create("documents", f.freeName("documents", UserFolder.cleanName(name.removeSuffix(".md"), "transcription") + ".md"), text.toByteArray())
+        } ?: return null
+        if (this.text == null && path == "documents" && found.isEmpty()) show(path)
+        return "documents/$made"
+    }
+
+    /** Affiche un texte de l'application. */
+    fun read(p: String) {
+        val f = folder ?: return
+        scope.launch { val t = withContext(IO) { f.tree.read(p, MAX_TEXT) }; if (t == null) toast("Fichier illisible.") else text = p to t.toString(Charsets.UTF_8) }
+    }
+
+    /** Adresse Android d'un fichier du dossier, pour le lire sans le copier. */
+    fun uri(p: String): Uri? = (folder?.tree as? SafTree)?.document(p)
+
+    /** Nom d'un fichier choisi ailleurs dans le téléphone. */
+    fun nameOf(uri: Uri): String = try {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+    } catch (_: Exception) {
+        null
+    } ?: "fichier"
+
     fun rename(e: FileEntry, name: String) = change("Renommé") { f ->
         var n = UserFolder.cleanName(name, "")
         if (n.isEmpty()) throw IOException("Donnez un nom.")
@@ -271,11 +297,7 @@ class FilesController(
     fun delete(e: FileEntry) = change("Effacé") { if (!it.tree.delete(e.path)) throw IOException("Impossible d’effacer.") }
 
     fun import(uri: Uri) {
-        val name = try {
-            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
-        } catch (_: Exception) {
-            null
-        } ?: "fichier"
+        val name = nameOf(uri)
         val dir = path
         change("Fichier ajouté") { f ->
             val data = context.contentResolver.openInputStream(uri)?.use { com.proappli.browser.data.BookReader.readLimited(it, MAX_IMPORT) } ?: throw IOException("Fichier illisible.")
