@@ -621,7 +621,7 @@ fun SettingsScreen(controller: BrowserController) {
 }
 
 @Composable
-private fun ThemeOption(controller: BrowserController, id: String, name: String, accentHex: String?) {
+internal fun ThemeOption(controller: BrowserController, id: String, name: String, accentHex: String?) {
     val selected = controller.settings.theme_id == id
     Row(
         Modifier

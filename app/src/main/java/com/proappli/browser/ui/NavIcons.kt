@@ -26,6 +26,14 @@ object NavIcons {
     val HISTORY by lazy { icon("HISTORY", "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0z M12 7v5l3.5 2") }
     val PASSWORDS by lazy { icon("PASSWORDS", "M4 15a4 4 0 1 0 8 0a4 4 0 1 0 -8 0z M11 12 20 3M16.5 6.5l3 3M14 9l2 2") }
     val HEART by lazy { icon("HEART", "M12 20.5C5 15.8 3 12.5 3 9a4.6 4.6 0 0 1 9-1.6A4.6 4.6 0 0 1 21 9c0 3.5-2 6.8-9 11.5z") }
+    val FULLSCREEN by lazy { icon("FULLSCREEN", "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5") }
+    val DISPLAY by lazy { icon("DISPLAY", "M2.5 19 8 5l5.5 14M4.5 14.5h7 M15 19l3.2-8 3.3 8M16 16.5h4.4") }
+    val COPY by lazy { icon("COPY", "M9 8.5h11v12H9z M15.5 8.5v-5h-11v12H9") }
+    val PRINT by lazy { icon("PRINT", "M7 8.5V3.5h10v5 M7 17H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1V16a1 1 0 0 1-1 1h-3 M7 13.5h10v7H7z") }
+    val SAVE by lazy { icon("SAVE", "M12 3.5v11M7.5 10.5l4.5 4.5 4.5-4.5 M4 16.5v4h16v-4") }
+    val IDENTITY by lazy { icon("IDENTITY", "M8 8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0z M4 20.5a8 6.5 0 0 1 16 0") }
+    val AI by lazy { icon("AI", "M11 4l1.9 5.1L18 11l-5.1 1.9L11 18l-1.9-5.1L4 11l5.1-1.9z M18.5 15.5v5M16 18h5") }
+    val DNS by lazy { icon("DNS", "M4 4.5h16v6H4z M4 13.5h16v6H4z M7.5 7.5h.01M7.5 16.5h.01") }
 
     private fun icon(name: String, path: String): ImageVector =
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).addPath(

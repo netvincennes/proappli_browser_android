@@ -40,9 +40,9 @@ import androidx.compose.ui.unit.dp
 import com.proappli.browser.browser.BrowserController
 import com.proappli.browser.data.Bookmark
 
-class HomeTile(val label: String, val icon: ImageVector, val url: String)
+class HomeTile(val label: String, val icon: ImageVector, val url: String = "", val action: MenuAction? = null)
 
-/** Ce que l'accueil propose. Le reste (réglages, historique, mots de passe…) est dans le menu ⋮. */
+/** Ce que l'accueil propose. Le menu ⋮ propose tout cela, et le reste. */
 object HomeTiles {
     val DISCOVER by lazy {
         listOf(
@@ -80,10 +80,10 @@ fun HomeScreen(controller: BrowserController) {
 fun HomeContent(bookmarks: List<Bookmark>, open: (String) -> Unit, support: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Section("Découvrir")
-        TileGrid(HomeTiles.DISCOVER, open)
+        TileGrid(HomeTiles.DISCOVER) { open(it.url) }
         Spacer(Modifier.height(16.dp))
         Section("Communiquer")
-        TileGrid(HomeTiles.TALK, open)
+        TileGrid(HomeTiles.TALK) { open(it.url) }
         Spacer(Modifier.height(16.dp))
         support()
         Section("Favoris")
@@ -103,7 +103,7 @@ fun HomeContent(bookmarks: List<Bookmark>, open: (String) -> Unit, support: @Com
 }
 
 @Composable
-private fun Section(title: String) {
+internal fun Section(title: String) {
     Text(
         title,
         style = MaterialTheme.typography.titleMedium,
@@ -114,14 +114,14 @@ private fun Section(title: String) {
 
 /** Quatre colonnes sur un téléphone ; moins si les caractères sont agrandis, plus sur une tablette. */
 @Composable
-private fun TileGrid(tiles: List<HomeTile>, open: (String) -> Unit) {
+internal fun TileGrid(tiles: List<HomeTile>, maxLines: Int = 1, onOpen: (HomeTile) -> Unit) {
     val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = (maxWidth / (78.dp * scale)).toInt().coerceIn(2, 8)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             tiles.chunked(columns).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { Tile(it, Modifier.weight(1f)) { open(it.url) } }
+                    row.forEach { Tile(it, Modifier.weight(1f), maxLines) { onOpen(it) } }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
@@ -130,7 +130,7 @@ private fun TileGrid(tiles: List<HomeTile>, open: (String) -> Unit) {
 }
 
 @Composable
-private fun Tile(tile: HomeTile, modifier: Modifier, onClick: () -> Unit) {
+private fun Tile(tile: HomeTile, modifier: Modifier, maxLines: Int, onClick: () -> Unit) {
     Column(
         modifier
             .clip(RoundedCornerShape(14.dp))
@@ -150,7 +150,7 @@ private fun Tile(tile: HomeTile, modifier: Modifier, onClick: () -> Unit) {
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
-            maxLines = 1,
+            maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
         )
     }
