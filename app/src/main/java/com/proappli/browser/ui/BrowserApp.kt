@@ -1,5 +1,6 @@
 package com.proappli.browser.ui
 
+import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -12,10 +13,12 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -29,6 +32,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,13 +51,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -83,6 +90,8 @@ fun BrowserApp(controller: BrowserController) {
     }
     SystemBarsForFullscreen(controller, fullscreen)
     var profileSheetOpen by remember { mutableStateOf(false) }
+    var tabsOpen by remember { mutableStateOf(false) }
+    val bottomBar = controller.settings.bar_position != "top"
 
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -91,8 +100,8 @@ fun BrowserApp(controller: BrowserController) {
                 .then(if (fullscreen) Modifier else Modifier.statusBarsPadding())
         ) {
             if (!fullscreen) {
-                TabsBar(controller) { profileSheetOpen = true }
-                AddressBar(controller, active, canConsumeBack)
+                if (!bottomBar) TabsBar(controller) { profileSheetOpen = true }
+                AddressBar(controller, active, canConsumeBack, bottomBar) { profileSheetOpen = true }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (active == null) return@Box
@@ -123,6 +132,19 @@ fun BrowserApp(controller: BrowserController) {
                     null -> WebViewHost(controller, active.id)
                 }
             }
+            // Cachée pendant la saisie : le clavier prend sa place.
+            if (bottomBar && !fullscreen && !keyboardOpen()) {
+                var menuOpen by remember { mutableStateOf(false) }
+                BottomBar(
+                    canBack = canConsumeBack,
+                    tabCount = controller.tabs.size,
+                    onBack = { controller.uiBack() },
+                    onHome = { controller.goHome() },
+                    onNewTab = { controller.newTab() },
+                    onTabs = { tabsOpen = true },
+                    onMenu = { menuOpen = true },
+                ) { PageMenu(controller, active, menuOpen) { menuOpen = false } }
+            }
         }
         if (fullscreen) {
             if (controller.htmlFullscreen) HtmlFullscreenOverlay(controller)
@@ -138,6 +160,16 @@ fun BrowserApp(controller: BrowserController) {
     if (controller.updateAskVisible) UpdateAskDialog(controller)
     if (controller.updateAvailableVisible) UpdateAvailableDialog(controller)
     if (controller.feedbackVisible) FeedbackDialog(controller)
+    if (tabsOpen) {
+        TabsSheet(
+            tabs = controller.tabs,
+            activeId = controller.activeTabId,
+            onSelect = { controller.selectTab(it); tabsOpen = false },
+            onClose = { controller.closeTab(it) },
+            onNew = { controller.newTab(isPrivate = it); tabsOpen = false },
+            onDismiss = { tabsOpen = false },
+        )
+    }
     if (profileSheetOpen) {
         ProfileSheet(
             controller = controller,
@@ -145,6 +177,21 @@ fun BrowserApp(controller: BrowserController) {
             onOpenNostr = { controller.openInternal(controller.activeTabId, "pb://nostr") },
         )
     }
+}
+
+/** Clavier affiché ? Non tant qu'on ne le sait pas : WindowInsets.isImeVisible répond oui par défaut, et la barre du bas n'apparaîtrait pas. */
+@Composable
+private fun keyboardOpen(): Boolean {
+    val view = LocalView.current
+    var open by remember { mutableStateOf(false) }
+    DisposableEffect(view) {
+        val listener = ViewTreeObserver.OnGlobalLayoutListener {
+            open = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        }
+        view.viewTreeObserver.addOnGlobalLayoutListener(listener)
+        onDispose { view.viewTreeObserver.removeOnGlobalLayoutListener(listener) }
+    }
+    return open || WindowInsets.ime.getBottom(LocalDensity.current) > 0
 }
 
 @Composable
@@ -261,14 +308,10 @@ private fun TabsBar(controller: BrowserController, onProfileClick: () -> Unit) {
 }
 
 @Composable
-private fun AddressBar(controller: BrowserController, active: TabState?, canBack: Boolean) {
+private fun AddressBar(controller: BrowserController, active: TabState?, canBack: Boolean, bottomBar: Boolean, onProfileClick: () -> Unit) {
     val focusManager = LocalFocusManager.current
     var text by remember { mutableStateOf("") }
     var menuOpen by remember { mutableStateOf(false) }
-    val mhtmlLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("multipart/related")) { uri ->
-        if (uri != null) controller.exportCurrentPageMhtml(uri)
-    }
-
     fun displayUrl(tab: TabState?): String = when {
         tab == null -> ""
         tab.internal == InternalPage.HOME -> ""
@@ -284,10 +327,13 @@ private fun AddressBar(controller: BrowserController, active: TabState?, canBack
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val webMode = active?.internal == null
-        if (canBack) {
+        if (bottomBar && active?.isPrivate == true) {
+            Icon(Icons.Default.Lock, contentDescription = "Onglet privé", modifier = Modifier.padding(horizontal = 6.dp).size(20.dp))
+        }
+        if (canBack && !bottomBar) {
             IconButton(onClick = { controller.uiBack() }) { Icon(Icons.Default.ArrowBack, contentDescription = "Précédent") }
         }
-        if (active?.internal != InternalPage.HOME) {
+        if (active?.internal != InternalPage.HOME && !bottomBar) {
             IconButton(onClick = { controller.goHome() }) { Icon(Icons.Default.Home, contentDescription = "Accueil") }
         }
         OutlinedTextField(
@@ -313,19 +359,32 @@ private fun AddressBar(controller: BrowserController, active: TabState?, canBack
                 Text(if (blocked > 0) "🛡$blocked" else "🛡", fontSize = 16.sp)
             }
         }
-        Box {
-            IconButton(onClick = { menuOpen = true }) {
-                Icon(Icons.Default.MoreVert, contentDescription = "Menu")
-            }
-            BrowserMenu(controller, active, menuOpen, { menuOpen = false }) {
-                val base = (active?.title ?: "page")
-                    .replace(Regex("[^A-Za-z0-9._-]+"), "_")
-                    .trim('_')
-                    .take(40)
-                    .ifEmpty { "page" }
-                mhtmlLauncher.launch("$base.mhtml")
+        if (bottomBar) {
+            ProfileButton(controller, onClick = onProfileClick)
+        } else {
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "Menu")
+                }
+                PageMenu(controller, active, menuOpen) { menuOpen = false }
             }
         }
+    }
+}
+
+/** Menu ⋮, avec l'enregistrement de la page. */
+@Composable
+private fun PageMenu(controller: BrowserController, active: TabState?, open: Boolean, close: () -> Unit) {
+    val mhtmlLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("multipart/related")) { uri ->
+        if (uri != null) controller.exportCurrentPageMhtml(uri)
+    }
+    BrowserMenu(controller, active, open, close) {
+        val base = (active?.title ?: "page")
+            .replace(Regex("[^A-Za-z0-9._-]+"), "_")
+            .trim('_')
+            .take(40)
+            .ifEmpty { "page" }
+        mhtmlLauncher.launch("$base.mhtml")
     }
 }
 

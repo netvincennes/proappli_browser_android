@@ -45,6 +45,7 @@ data class BrowserSettings(
     val donation_npub: String = "npub1jj9cn042kzz3gczm4k6j9awzl448xzprj6jnmyq9wawxzuyqz5rsh4rp34",
     val blossom_server_url: String = "https://blossom.primal.net",
     val passwords_enabled: Boolean = true,
+    val bar_position: String = "bottom", // bottom | top
 ) {
     val strict: Boolean get() = protection_level == "strict"
     val blockingActive: Boolean get() = adblock_enabled && protection_level != "off"
@@ -76,6 +77,7 @@ class SettingsStore(private val file: File) {
                     .coerceIn(0.5f, 3.0f),
                 onboarding_done = o.optBoolean("onboarding_done", d.onboarding_done),
                 theme_id = o.optString("theme_id", d.theme_id).ifBlank { d.theme_id },
+                bar_position = o.optString("bar_position", d.bar_position).ifBlank { d.bar_position },
                 update_check = o.optString("update_check", d.update_check)
                     .takeIf { it == "ask" || it == "on" || it == "off" } ?: d.update_check,
                 update_dismissed = o.optString("update_dismissed", d.update_dismissed),
@@ -115,6 +117,7 @@ class SettingsStore(private val file: File) {
         o.put("default_zoom", s.default_zoom.toDouble())
         o.put("onboarding_done", s.onboarding_done)
         o.put("theme_id", s.theme_id)
+        o.put("bar_position", s.bar_position)
         o.put("update_check", s.update_check)
         o.put("update_dismissed", s.update_dismissed)
         o.put("support_next", s.support_next)

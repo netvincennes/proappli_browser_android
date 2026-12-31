@@ -455,6 +455,14 @@ fun SettingsScreen(controller: BrowserController) {
         }
 
         Spacer(Modifier.height(12.dp))
+        Text("Boutons", style = MaterialTheme.typography.titleMedium)
+        SwitchRow(
+            "Barre en bas de l’écran",
+            "Retour, accueil, onglets et menu à portée du pouce. Désactivé : tout est en haut.",
+            s.bar_position != "top",
+        ) { controller.updateSettings(s.copy(bar_position = if (it) "bottom" else "top")) }
+
+        Spacer(Modifier.height(12.dp))
         Text("Moteur de recherche", style = MaterialTheme.typography.titleMedium)
         SEARCH_ENGINES.forEach { (name, url) ->
             Row(

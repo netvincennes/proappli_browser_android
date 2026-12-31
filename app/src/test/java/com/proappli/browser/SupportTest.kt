@@ -23,6 +23,9 @@ class SupportTest {
         val f = File.createTempFile("settings", ".json")
         SettingsStore(f).save(BrowserSettings(support_next = 1_800_000_000L))
         assertEquals(1_800_000_000L, SettingsStore(f).load().support_next)
+        assertEquals("bottom", SettingsStore(f).load().bar_position)       // barre du bas par défaut
+        SettingsStore(f).save(BrowserSettings(bar_position = "top"))
+        assertEquals("top", SettingsStore(f).load().bar_position)
         f.delete()
     }
 }
