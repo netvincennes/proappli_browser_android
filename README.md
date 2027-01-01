@@ -29,7 +29,7 @@ Application Kotlin/Compose avec **Android System WebView** (Chromium), **Nostr (
 
 ## Nouveautés 0.14.0
 
-- **Barre du bas, à portée du pouce :** Retour, Accueil, Nouvel onglet, Onglets (avec leur nombre) et Menu.
+- **Barre du bas, à portée du pouce :** Retour, Accueil, Onglets (avec leur nombre) et Menu. Un nouvel onglet, normal ou privé, s'ouvre depuis la liste des onglets.
 - **Liste des onglets** en bas de l'écran, avec de grandes lignes et un bouton pour l'onglet privé.
 - Paramètres › « Barre en bas de l'écran » pour revenir à l'affichage d'avant.
 

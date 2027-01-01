@@ -148,7 +148,6 @@ fun BrowserApp(controller: BrowserController) {
                     tabCount = controller.tabs.size,
                     onBack = { controller.uiBack() },
                     onHome = { controller.goHome() },
-                    onNewTab = { controller.newTab() },
                     onTabs = { tabsOpen = true },
                     onMenu = { menuOpen = true },
                 ) { BrowserMenu(controller, active, menuOpen) { menuOpen = false } }
@@ -310,6 +309,12 @@ private fun TabsBar(controller: BrowserController, onProfileClick: () -> Unit) {
                 modifier = Modifier.size(34.dp),
             ) {
                 Icon(Icons.Default.Add, contentDescription = t("Nouvel onglet"))
+            }
+            IconButton(
+                onClick = { controller.newTab(isPrivate = true) },
+                modifier = Modifier.size(34.dp),
+            ) {
+                Icon(Icons.Default.Lock, contentDescription = t("Onglet privé"), modifier = Modifier.size(18.dp))
             }
         }
         // Avatar de profil fixe à droite de la rangée d'onglets (hors défilement).

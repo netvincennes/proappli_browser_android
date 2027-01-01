@@ -12,12 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
@@ -40,14 +38,12 @@ import com.proappli.browser.browser.BrowserController
 import com.proappli.browser.browser.TabState
 
 /** Ce que fait une case du menu : ouvrir une page (pb:// ou site) ou lancer une action. */
-enum class MenuAction { NEW_TAB, PRIVATE_TAB, FULLSCREEN, DISPLAY, COPY_LINK, SHARE_NOSTR, PRINT, SAVE, DOWNLOADS, FEEDBACK, QUIT }
+enum class MenuAction { FULLSCREEN, DISPLAY, COPY_LINK, SHARE_NOSTR, SAVE, DOWNLOADS, FEEDBACK, QUIT }
 
 /** Contenu du menu ⋮. Toute page pb:// doit y figurer : MenuTest le vérifie. */
 object MenuTiles {
     val BROWSER by lazy {
         listOf(
-            HomeTile("Nouvel onglet", Icons.Default.Add, action = MenuAction.NEW_TAB),
-            HomeTile("Onglet privé", Icons.Default.Lock, action = MenuAction.PRIVATE_TAB),
             HomeTile("Favoris", NavIcons.STAR, "pb://bookmarks"),
             HomeTile("Historique", NavIcons.HISTORY, "pb://history"),
             HomeTile("Télécharge\u00adments", NavIcons.SAVE, action = MenuAction.DOWNLOADS),
@@ -61,7 +57,6 @@ object MenuTiles {
             HomeTile("Enregistrer…", NavIcons.SAVE, action = MenuAction.SAVE),
             HomeTile("Copier le lien", NavIcons.COPY, action = MenuAction.COPY_LINK),
             HomeTile("Partager sur Nostr", NavIcons.FEED, action = MenuAction.SHARE_NOSTR),
-            HomeTile("Imprimer", NavIcons.PRINT, action = MenuAction.PRINT),
         )
     }
     val TALK by lazy { HomeTiles.TALK + HomeTile("Identité Nostr", NavIcons.IDENTITY, "pb://nostr") }
@@ -93,13 +88,10 @@ fun BrowserMenu(controller: BrowserController, active: TabState?, expanded: Bool
         when (tile.action) {
             null -> if (tile.url.startsWith("pb://")) controller.openInternal(controller.activeTabId, tile.url)
             else controller.navigate(controller.activeTabId, tile.url)
-            MenuAction.NEW_TAB -> controller.newTab()
-            MenuAction.PRIVATE_TAB -> controller.newTab(isPrivate = true)
             MenuAction.FULLSCREEN -> controller.enterImmersive()
             MenuAction.DISPLAY -> display = true
             MenuAction.COPY_LINK -> controller.copyCurrentLink()
             MenuAction.SHARE_NOSTR -> controller.shareCurrentPageOnNostr()
-            MenuAction.PRINT -> controller.printCurrentPage()
             MenuAction.SAVE, MenuAction.DOWNLOADS -> controller.save.show()
             MenuAction.FEEDBACK -> controller.openFeedback()
             MenuAction.QUIT -> controller.quit()
@@ -120,7 +112,8 @@ fun BrowserMenu(controller: BrowserController, active: TabState?, expanded: Bool
                 Spacer(Modifier.height(8.dp))
                 section(t("Cette page"), MenuTiles.PAGE)
             }
-            section(t("Navigateur"), MenuTiles.BROWSER)
+            // Sur un site, « Enregistrer… » ouvre déjà le volet des téléchargements.
+            section(t("Navigateur"), if (webMode) MenuTiles.BROWSER.filter { it.action != MenuAction.DOWNLOADS } else MenuTiles.BROWSER)
             section(t("Découvrir"), HomeTiles.DISCOVER)
             section(t("Communiquer"), MenuTiles.TALK)
             section(t("Réglages et aide"), MenuTiles.HELP)

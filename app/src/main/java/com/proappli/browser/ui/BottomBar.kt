@@ -52,14 +52,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.proappli.browser.browser.TabState
 
-/** Barre du bas, à portée du pouce : Retour, Accueil, Nouvel onglet, Onglets, Menu. */
+/** Barre du bas, à portée du pouce : Retour, Accueil, Onglets, Menu. Un nouvel onglet s'ouvre depuis la liste des onglets, et seulement là. */
 @Composable
 fun BottomBar(
     canBack: Boolean,
     tabCount: Int,
     onBack: () -> Unit,
     onHome: () -> Unit,
-    onNewTab: () -> Unit,
     onTabs: () -> Unit,
     onMenu: () -> Unit,
     menu: @Composable () -> Unit,
@@ -68,7 +67,6 @@ fun BottomBar(
         Row(Modifier.fillMaxWidth().navigationBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
             BarButton(t("Retour"), t("Précédent"), canBack, onBack) { Icon(Icons.Default.ArrowBack, null) }
             BarButton(t("Accueil"), t("Accueil"), true, onHome) { Icon(Icons.Default.Home, null) }
-            BarButton(t("Nouveau"), t("Nouvel onglet"), true, onNewTab) { Icon(Icons.Default.Add, null) }
             BarButton(t("Onglets"), if (tabCount > 1) t("Onglets, {0} ouverts", tabCount) else t("Onglets, 1 ouvert"), true, onTabs) {
                 Box(
                     Modifier.defaultMinSize(22.dp, 22.dp).border(2.dp, LocalContentColor.current, RoundedCornerShape(5.dp)).padding(horizontal = 4.dp),

@@ -64,7 +64,7 @@ fun SaveSheet(controller: BrowserController, active: TabState?) {
                 Choice(NavIcons.IMAGE, t("Images"), t("Les grandes images de la publication ou de la page")) { save.save(SaveKind.IMAGES) }
                 Choice(NavIcons.NEWS, t("Texte"), t("Le texte choisi, sinon celui de la publication ou de l’article")) { save.save(SaveKind.TEXT) }
                 Choice(NavIcons.WEB, t("Toute la page"), t("Fichier .mhtml, à relire sans Internet")) { save.save(SaveKind.PAGE) }
-                Choice(NavIcons.PRINT, t("Page en PDF"), t("Choisissez ensuite « Enregistrer au format PDF »")) { save.hide(); controller.printCurrentPage() }
+                Choice(NavIcons.PRINT, t("PDF ou imprimer"), t("Choisissez ensuite une imprimante ou « Enregistrer au format PDF »")) { save.hide(); controller.printCurrentPage() }
                 Spacer(Modifier.height(12.dp))
             }
             Section(t("Téléchargements récents"))

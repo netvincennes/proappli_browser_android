@@ -25,6 +25,7 @@ class MenuTest {
     fun chaqueActionEstDansLeMenuUneSeuleFois() {
         assertEquals(MenuAction.entries.toSet(), MenuTiles.ALL.mapNotNull { it.action }.toSet())
         assertEquals(MenuTiles.ALL.size, MenuTiles.ALL.distinctBy { it.label }.size)
+        assertEquals(MenuTiles.ALL.size, MenuTiles.ALL.distinctBy { it.url + it.action }.size)
         assertTrue(MenuTiles.ALL.all { it.url.isNotEmpty() != (it.action != null) })
     }
 
