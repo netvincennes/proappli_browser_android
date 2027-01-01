@@ -32,12 +32,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.proappli.browser.browser.BrowserController
+import com.proappli.browser.data.t
 
 /** Radios web (pb://music) : presets du bureau + radios personnelles dans profiles/default/radios.json. */
 @Composable
 fun MusicScreen(controller: BrowserController) {
-    var podcasts by rememberSaveable { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableStateOf(0) }
+    val podcasts = tab == 1
     LaunchedEffect(Unit) { controller.loadRadios() }
+    if (tab == 2) {
+        LibraryScreen(controller, controller.music) { MusicTabs(tab) { tab = it } }
+        return
+    }
 
     Column(
         Modifier
@@ -45,11 +51,8 @@ fun MusicScreen(controller: BrowserController) {
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Text("Radios et podcasts", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        TabRow(selectedTabIndex = if (podcasts) 1 else 0) {
-            Tab(selected = !podcasts, onClick = { podcasts = false }, text = { Text("Radios") })
-            Tab(selected = podcasts, onClick = { podcasts = true }, text = { Text("Podcasts") })
-        }
+        Text(t("Musique, radios et podcasts"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        MusicTabs(tab) { tab = it }
         Spacer(Modifier.height(8.dp))
         if (!podcasts) Text(
             "Webradios publiques (presets du bureau). Lecture en avant-plan dans l'application ; ★ pour épingler, " +
@@ -87,6 +90,13 @@ fun MusicScreen(controller: BrowserController) {
             Text("Retour à l'accueil")
         }
     }
+}
+
+@Composable
+private fun MusicTabs(tab: Int, choose: (Int) -> Unit) = TabRow(selectedTabIndex = tab) {
+    Tab(selected = tab == 0, onClick = { choose(0) }, text = { Text(t("Radios")) })
+    Tab(selected = tab == 1, onClick = { choose(1) }, text = { Text(t("Podcasts")) })
+    Tab(selected = tab == 2, onClick = { choose(2) }, text = { Text(t("Ma musique")) })
 }
 
 @Composable

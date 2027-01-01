@@ -4,4 +4,8 @@
     <files-path
         name="updates"
         path="updates/" />
+    <!-- Android 8 et 9 : fichiers enregistrés par l'application -->
+    <external-files-path
+        name="telechargements"
+        path="Download/" />
 </paths>

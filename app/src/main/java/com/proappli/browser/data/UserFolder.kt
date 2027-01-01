@@ -17,6 +17,11 @@ interface FileTree {
     /** null : dossier absent ou injoignable, à ne jamais confondre avec un dossier vide. */
     fun list(path: String): List<FileEntry>?
     fun read(path: String, max: Int): ByteArray?
+    /** Début puis fin du fichier : de quoi le reconnaître sans tout lire. */
+    fun ends(path: String, head: Int, tail: Int): ByteArray? =
+        read(path, 200_000_000)?.let { it.copyOf(minOf(head, it.size)) + it.copyOfRange(maxOf(0, it.size - tail), it.size) }
+    /** Comme create, sans garder tout le fichier en mémoire. */
+    fun copy(dir: String, name: String, from: java.io.InputStream): String? = create(dir, name, from.readBytes())
     fun mkdir(path: String): Boolean
     /** Crée un nouveau fichier et renvoie son nom réel ; ne remplace jamais un fichier existant. */
     fun create(dir: String, name: String, data: ByteArray): String?
@@ -117,12 +122,35 @@ class SafTree(context: Context, private val tree: Uri) : FileTree {
     }
 
     @Synchronized
-    override fun create(dir: String, name: String, data: ByteArray): String? {
+    override fun ends(path: String, head: Int, tail: Int): ByteArray? {
+        return try {
+        resolver.openFileDescriptor(document(path) ?: return null, "r")?.use { d ->
+            java.io.FileInputStream(d.fileDescriptor).use { s ->
+                val c = s.channel
+                fun part(from: Long, n: Int): ByteArray {
+                    val b = java.nio.ByteBuffer.allocate(minOf(n.toLong(), c.size() - from).toInt())
+                    c.position(from)
+                    while (b.hasRemaining() && c.read(b) >= 0) { }
+                    return b.array().copyOf(b.position())
+                }
+                part(0, head) + part(maxOf(0, c.size() - tail), tail)
+            }
+        }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    @Synchronized
+    override fun create(dir: String, name: String, data: ByteArray): String? = copy(dir, name, data.inputStream())
+
+    @Synchronized
+    override fun copy(dir: String, name: String, from: java.io.InputStream): String? {
         if (!mkdir(dir)) return null
         // Type neutre : Android n'ajoute alors pas d'extension au nom demandé.
         val doc = make(id(dir) ?: return null, "application/octet-stream", name) ?: return null
         val real = try {
-            resolver.openOutputStream(uri(doc), "w")?.use { it.write(data) } ?: throw IOException()
+            resolver.openOutputStream(uri(doc), "w")?.use { from.copyTo(it, 256 * 1024) } ?: throw IOException()
             resolver.query(uri(doc), arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
         } catch (_: Exception) {
             try { DocumentsContract.deleteDocument(resolver, uri(doc)) } catch (_: Exception) { }
@@ -180,7 +208,8 @@ class UserFolder(val tree: FileTree) {
         shown = l.map { normUrl(it.url) }.toSet()
     }
 
-    private fun walk(path: String, depth: Int = 0): List<FileEntry>? {
+    /** Fichiers d'un dossier et de ses sous-dossiers ; null : injoignable. */
+    fun walk(path: String, depth: Int = 0): List<FileEntry>? {
         val out = ArrayList<FileEntry>()
         for (e in tree.list(path) ?: return null) {
             if (e.name.startsWith(".")) continue

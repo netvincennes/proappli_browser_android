@@ -3,8 +3,6 @@ package com.proappli.browser.ui
 import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -121,6 +119,11 @@ fun BrowserApp(controller: BrowserController) {
                     InternalPage.AI -> AiScreen(controller)
                     InternalPage.TV -> TvScreen(controller)
                     InternalPage.FILES -> FilesScreen(controller)
+                    InternalPage.VIDEOS -> VideosScreen(controller)
+                    InternalPage.IMAGES -> ImagesScreen(controller)
+                    InternalPage.LINKS -> LinksScreen(controller)
+                    InternalPage.ADS -> AdsScreen(controller)
+                    InternalPage.FORUMS -> ForumsScreen(controller)
                     InternalPage.UPDATE -> UpdateScreen(controller)
                     InternalPage.DNS -> DnsScreen(controller)
                     InternalPage.ABOUT -> AboutScreen(controller)
@@ -143,7 +146,7 @@ fun BrowserApp(controller: BrowserController) {
                     onNewTab = { controller.newTab() },
                     onTabs = { tabsOpen = true },
                     onMenu = { menuOpen = true },
-                ) { PageMenu(controller, active, menuOpen) { menuOpen = false } }
+                ) { BrowserMenu(controller, active, menuOpen) { menuOpen = false } }
             }
         }
         if (fullscreen) {
@@ -160,6 +163,8 @@ fun BrowserApp(controller: BrowserController) {
     if (controller.updateAskVisible) UpdateAskDialog(controller)
     if (controller.updateAvailableVisible) UpdateAvailableDialog(controller)
     if (controller.feedbackVisible) FeedbackDialog(controller)
+    if (controller.save.open) SaveSheet(controller, active)
+    PressSheet(controller)
     if (tabsOpen) {
         TabsSheet(
             tabs = controller.tabs,
@@ -366,25 +371,9 @@ private fun AddressBar(controller: BrowserController, active: TabState?, canBack
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(Icons.Default.MoreVert, contentDescription = "Menu")
                 }
-                PageMenu(controller, active, menuOpen) { menuOpen = false }
+                BrowserMenu(controller, active, menuOpen) { menuOpen = false }
             }
         }
-    }
-}
-
-/** Menu ⋮, avec l'enregistrement de la page. */
-@Composable
-private fun PageMenu(controller: BrowserController, active: TabState?, open: Boolean, close: () -> Unit) {
-    val mhtmlLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("multipart/related")) { uri ->
-        if (uri != null) controller.exportCurrentPageMhtml(uri)
-    }
-    BrowserMenu(controller, active, open, close) {
-        val base = (active?.title ?: "page")
-            .replace(Regex("[^A-Za-z0-9._-]+"), "_")
-            .trim('_')
-            .take(40)
-            .ifEmpty { "page" }
-        mhtmlLauncher.launch("$base.mhtml")
     }
 }
 

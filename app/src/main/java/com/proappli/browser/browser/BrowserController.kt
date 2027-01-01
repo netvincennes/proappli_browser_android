@@ -30,7 +30,6 @@ import android.webkit.URLUtil
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
-import android.webkit.ValueCallback
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebStorage
@@ -87,6 +86,8 @@ import com.proappli.browser.data.Privacy
 import com.proappli.browser.data.RadioStation
 import com.proappli.browser.data.RadiosCatalog
 import com.proappli.browser.data.SettingsStore
+import com.proappli.browser.data.I18n
+import com.proappli.browser.data.t
 import com.proappli.browser.data.SocialEvents
 import com.proappli.browser.data.Weather
 import com.proappli.browser.data.UpdateException
@@ -112,6 +113,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -125,7 +128,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 
-enum class InternalPage { HOME, PLAY, DONATE, ZAPS, FEED, DM, CONTACTS, PASSWORDS, WEATHER, MUSIC, NEWS, BOOKS, AI, TV, FILES, UPDATE, DNS, ABOUT, BOOKMARKS, HISTORY, SETTINGS, NOSTR, UNAVAILABLE }
+enum class InternalPage { HOME, PLAY, DONATE, ZAPS, FEED, DM, CONTACTS, PASSWORDS, WEATHER, MUSIC, NEWS, BOOKS, AI, TV, FILES, VIDEOS, IMAGES, ADS, FORUMS, LINKS, UPDATE, DNS, ABOUT, BOOKMARKS, HISTORY, SETTINGS, NOSTR, UNAVAILABLE }
 
 data class PrivateDnsState(val supported: Boolean, val active: Boolean, val serverName: String?)
 
@@ -219,12 +222,53 @@ class BrowserController(val activity: Activity) {
     /** Son ou vidéo en texte, sur le téléphone (pb://files). */
     val transcribe = TranscribeController(appContext, scope, ::toast) { name, text -> files.saveDocument(name, text) }
 
+    /** Menu ⋮ → Enregistrer : page, vidéo, musique, images, texte. */
+    val save = SaveController(appContext, scope, paths.profileDir, files) { whole, at -> pageSnapshot(whole, at) }
+    private val webFiles = WebFiles(activity as androidx.activity.ComponentActivity, { f, n, private -> save.keep(f, n, private).second }, ::toast)
+    /** Appui long : ce qui est sous le doigt. */
+    var press by mutableStateOf<PressTarget?>(null)
+
+
     /** Recherche par mots dans les actualités (pb://news). */
     val newsSearch = NewsSearchController(scope, File(paths.profileDir, "news_search.json"), ::toast)
     val podcasts = PodcastsController(scope, File(paths.profileDir, "podcasts.json"), appContext.assets, ::toast)
 
     /** Télévision en direct (pb://tv). */
     val tv = TvController(appContext, scope, paths.profileDir, ::toast) { stopRadio() }
+
+    /** Fichiers du dossier de l'utilisateur : musique, vidéos, images. */
+    val music: LibraryController by lazy { LibraryController(appContext, scope, "music", files, ::toast) { stopRadio(); videos.stop() } }
+    val videos: LibraryController by lazy { LibraryController(appContext, scope, "videos", files, ::toast) { stopRadio(); music.stop() } }
+    private val nostrAccess by lazy {
+        NostrAccess(
+        relays = { nostrStore.enabledRelays() },
+        keys = {
+            val ident = activeIdentityOrNull()
+            val priv = ident?.let { identityStore.privateKeyHex(it.id) }
+            if (ident == null || priv == null) { toast(t("Pour publier, choisissez d’abord un profil Nostr.")); null } else priv to ident.pubkeyHex
+        },
+        profiles = { profileLabels.putAll(ensureProfiles(it)) },
+        image = { prepareDmImage(it) },
+        server = { settings.blossom_server_url },
+        isPrivate = { activeTab()?.isPrivate == true },
+        )
+    }
+
+    /** Petites annonces et forums Nostr. */
+    val board by lazy { BoardController(scope, paths.profileDir, relayClient, nostrAccess, ::toast) }
+
+    /** Envoyer un fichier : lien Blossom ou PairDrop. */
+    val links by lazy { LinksController(appContext, scope, paths.profileDir, nostrAccess, ::toast) }
+
+    fun shareByLink(uri: Uri?, name: String) {
+        if (uri == null) return
+        links.choose(uri, name)
+        openInternal(activeTabId, "pb://links")
+    }
+
+    fun noteOf(ev: JSONObject): FeedNote? = feedNoteFromEvent(ev)
+
+    val images by lazy { ImagesController(appContext, scope, paths.profileDir, files, ::toast) }
     private val recordedHosts: MutableSet<String> = Collections.synchronizedSet(HashSet())
 
     private val webViews = HashMap<Long, WebView>()
@@ -388,6 +432,8 @@ class BrowserController(val activity: Activity) {
         documentStartSupported = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
         CookieManager.getInstance().setAcceptCookie(true)
         settings = settingsStore.load()
+        I18n.load(appContext)
+        I18n.choice = settings.language
         bookmarks.addAll(bookmarksStore.load())
         files.start()
         refreshBlocker()
@@ -449,6 +495,11 @@ class BrowserController(val activity: Activity) {
         InternalPage.AI -> "Intelligence artificielle"
         InternalPage.TV -> "TV en direct"
         InternalPage.FILES -> "Mes fichiers"
+        InternalPage.VIDEOS -> t("Mes vidéos")
+        InternalPage.IMAGES -> t("Mes images")
+        InternalPage.ADS -> t("Petites annonces")
+        InternalPage.FORUMS -> t("Forums")
+        InternalPage.LINKS -> t("Envoyer un fichier")
         InternalPage.DONATE -> "Soutenir le projet"
         InternalPage.ZAPS -> "Zaps"
         InternalPage.FEED -> "Fil public"
@@ -700,7 +751,12 @@ class BrowserController(val activity: Activity) {
             clean == "pb://news" || clean.startsWith("pb://news?") -> page = InternalPage.NEWS
             clean == "pb://books" || clean.startsWith("pb://books?") -> page = InternalPage.BOOKS
             clean == "pb://ai" -> page = InternalPage.AI
+            clean == "pb://links" || clean.startsWith("pb://links?") || clean.startsWith("pb://files?links=1") -> page = InternalPage.LINKS
             clean == "pb://files" || clean.startsWith("pb://files?") -> page = InternalPage.FILES
+            clean == "pb://videos" || clean.startsWith("pb://videos?") -> page = InternalPage.VIDEOS
+            clean == "pb://images" || clean.startsWith("pb://images?") -> page = InternalPage.IMAGES
+            clean == "pb://ads" || clean.startsWith("pb://ads?") -> page = InternalPage.ADS
+            clean == "pb://forums" || clean.startsWith("pb://forums?") -> page = InternalPage.FORUMS
             clean == "pb://tv" || clean.startsWith("pb://tv?") -> page = InternalPage.TV
             clean == "pb://donate" || clean.startsWith("pb://donate?") -> page = InternalPage.DONATE
             clean == "pb://zaps" || clean.startsWith("pb://zaps?") || clean == "pb:zaps" || clean.startsWith("pb:zaps?") -> page = InternalPage.ZAPS
@@ -745,6 +801,10 @@ class BrowserController(val activity: Activity) {
         if (page == InternalPage.NEWS) openNews()
         if (page == InternalPage.BOOKS) books.load()
         if (page == InternalPage.TV) tv.open() else tv.stop()
+        if (page == InternalPage.VIDEOS) videos.load() else videos.stop()
+        if (page == InternalPage.IMAGES) images.load()
+        if (page == InternalPage.ADS) board.openAds()
+        if (page == InternalPage.FORUMS) board.openForums(clean.substringAfter("channel=", "").substringBefore('&'))
         if (page == InternalPage.BOOKS) books.sync()
         if (page == InternalPage.BOOKMARKS) files.reloadBookmarks()
         if (page == InternalPage.FILES) files.open()
@@ -796,6 +856,10 @@ class BrowserController(val activity: Activity) {
             return true
         }
         if (tab.internal == InternalPage.FILES && files.up()) return true
+        if (tab.internal == InternalPage.IMAGES && images.back()) return true
+        if (tab.internal == InternalPage.ADS && board.opened.isNotEmpty()) { board.opened = ""; return true }
+        if (tab.internal == InternalPage.FORUMS && board.forumBack()) return true
+        if (tab.internal == InternalPage.VIDEOS && videos.now != null) { videos.stop(); return true }
         if (tab.internal != null && tab.internal != InternalPage.HOME) {
             openInternal(tab.id, "pb://home")
             return true
@@ -1004,6 +1068,8 @@ class BrowserController(val activity: Activity) {
         ws.textZoom = (settings.default_zoom * 100).toInt().coerceIn(50, 300)
 
         wv.addJavascriptInterface(PbIdentityBridge(), "PBIdentity")
+        wv.addJavascriptInterface(webFiles.Bridge(), "PBFiles")
+        watchPress(wv)
         wv.addJavascriptInterface(PbAndroidBridge(tabId), "PBAndroid")
         if (documentStartSupported) {
             try {
@@ -1012,6 +1078,10 @@ class BrowserController(val activity: Activity) {
             }
             try {
                 WebViewCompat.addDocumentStartJavaScript(wv, PasswordsScript.JS, setOf("*"))
+            } catch (_: Exception) {
+            }
+            try {
+                WebViewCompat.addDocumentStartJavaScript(wv, WebFiles.KEEP_JS, setOf("*"))
             } catch (_: Exception) {
             }
         }
@@ -1149,6 +1219,8 @@ class BrowserController(val activity: Activity) {
                 callback?.invoke(origin, false, false)
             }
 
+            override fun onShowFileChooser(view: WebView, callback: android.webkit.ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean = webFiles.choose(callback, params)
+
             override fun onPermissionRequest(request: PermissionRequest?) {
                 request?.deny()
             }
@@ -1171,6 +1243,10 @@ class BrowserController(val activity: Activity) {
         }
 
         wv.setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
+            if (url.startsWith("blob:") || url.startsWith("data:")) {
+                webFiles.saveBlob(wv, url, "fichier", tabs.firstOrNull { it.id == tabId }?.isPrivate != true)
+                return@DownloadListener
+            }
             enqueueDownload(url, userAgent, contentDisposition, mimetype)
             addDownloadedBook(tabId, url, contentDisposition, mimetype)
         })
@@ -2382,6 +2458,8 @@ class BrowserController(val activity: Activity) {
 
     fun playRadio(station: RadioStation) {
         tv.stop()
+        music.stop()
+        videos.stop()
         try {
             val player = exoPlayer ?: ExoPlayer.Builder(appContext).build().also { p ->
                 exoPlayer = p
@@ -2878,6 +2956,7 @@ class BrowserController(val activity: Activity) {
 
     fun updateSettings(newSettings: BrowserSettings) {
         settings = newSettings
+        I18n.choice = newSettings.language
         settingsStore.save(newSettings)
         refreshBlocker()
         applySettingsToWebViews()
@@ -3140,39 +3219,61 @@ class BrowserController(val activity: Activity) {
         }
     }
 
-    /** Enregistre la page courante au format MHTML (snapshot WebView) vers l'URI SAF choisie. */
-    fun exportCurrentPageMhtml(uri: Uri) {
-        val tab = activeTab() ?: return
-        if (tab.internal != null) return
-        val wv = webViews[tab.id] ?: return
-        val tmp = File(appContext.cacheDir, "page-snapshot.mhtml")
-        runCatching { if (tmp.exists()) tmp.delete() }
-        try {
-            wv.saveWebArchive(tmp.absolutePath, false, ValueCallback { path ->
-                mainHandler.post {
-                    try {
-                        val src = if (!path.isNullOrBlank() && File(path).exists()) File(path) else tmp
-                        if (!src.exists()) {
-                            toast("Enregistrement MHTML impossible")
-                            return@post
-                        }
-                        val out = appContext.contentResolver.openOutputStream(uri)
-                        if (out == null) {
-                            toast("Enregistrement impossible")
-                            return@post
-                        }
-                        src.inputStream().use { input -> out.use { o -> input.copyTo(o) } }
-                        toast("Page enregistrée en MHTML")
-                        if (src != tmp) runCatching { src.delete() }
-                        runCatching { tmp.delete() }
-                    } catch (e: Exception) {
-                        toast("Enregistrement impossible : ${e.message ?: "erreur"}")
-                    }
-                }
-            })
-        } catch (e: Exception) {
-            toast("Enregistrement MHTML impossible : ${e.message ?: "erreur"}")
+    /** Page affichée pour « Enregistrer » ; null sur une page pb://. */
+    fun say(m: String) = toast(m)
+
+    /** Cherche une image, une vidéo ou un lien sous le doigt ; found : ce qu'il faut faire s'il y en a. */
+    private fun probePress(wv: WebView, fx: Float, fy: Float, found: () -> Unit) {
+        val js = "(function(){var v=window.visualViewport||{width:innerWidth,height:innerHeight,offsetLeft:0,offsetTop:0},x=$fx*v.width+v.offsetLeft,y=$fy*v.height+v.offsetTop," +
+            "l=document.elementsFromPoint(x,y),V=0,I='',A='';l.forEach(function(e){if(e.shadowRoot)e.shadowRoot.elementsFromPoint(x,y).forEach(function(z){l.push(z)})});" +
+            "l.forEach(function(e){if(e.tagName==='VIDEO'||(e.hasAttribute&&(e.hasAttribute('data-video-id')||e.getAttribute('data-testid')==='videoPlayer')))V=1;" +
+            "if(!I&&e.tagName==='IMG'&&e.getBoundingClientRect().width>=48){var b=e.currentSrc||e.src,m=0;(e.srcset||'').split(/,\\s+/).forEach(function(s){var p=s.trim().split(/\\s+/),n=parseFloat(p[1])||0;if(n>m){m=n;b=p[0]}});I=new URL(b,location.href).href}" +
+            "var a=e.closest&&e.closest('a[href]');if(!A&&a&&/^https?:/.test(a.href))A=a.href});" +
+            "if(!I)l.some(function(e){var m=(getComputedStyle(e).backgroundImage||'').match(/url\\([\"']?(https:[^\"')]+)/);if(m&&e.getBoundingClientRect().width>=100&&e.getBoundingClientRect().width<=innerWidth*1.1&&e!==document.body)I=m[1];return I});" +
+            "return JSON.stringify({x:Math.round(x),y:Math.round(y),v:V,i:/^https:/.test(I)?I:'',a:A})})()"
+        wv.evaluateJavascript(js) { r ->
+            val d = try { JSONObject(JSONArray("[$r]").getString(0)) } catch (_: Exception) { return@evaluateJavascript }
+            val p = PressTarget(d.optInt("x"), d.optInt("y"), d.optInt("v") == 1, d.optString("i"), d.optString("a"), save.isPost(wv.url ?: "") && (d.optInt("v") == 1 || d.optString("i").isNotEmpty()))
+            if (p.video || p.image.isNotEmpty() || p.link.isNotEmpty()) { found(); press = p }
         }
+    }
+
+    /** Détecté ici et non par la page : beaucoup de réseaux sociaux bloquent leur propre menu d'appui long. */
+    private fun watchPress(wv: WebView) {
+        var taken = false
+        val g = android.view.GestureDetector(activity, object : android.view.GestureDetector.SimpleOnGestureListener() {
+            override fun onLongPress(e: android.view.MotionEvent) {
+                if (wv.width > 0 && wv.height > 0) probePress(wv, e.x / wv.width, e.y / wv.height) {
+                    taken = true
+                    wv.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                }
+            }
+        })
+        @SuppressLint("ClickableViewAccessibility")
+        fun listen() = wv.setOnTouchListener { _, e ->
+            if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) taken = false
+            g.onTouchEvent(e)
+            if (taken) e.action = android.view.MotionEvent.ACTION_CANCEL         // le site ne reçoit pas de clic
+            false
+        }
+        listen()
+    }
+
+    private suspend fun pageSnapshot(whole: Boolean, at: PressTarget?): PageSnapshot? {
+        val tab = activeTab() ?: return null
+        val wv = webViews[tab.id]
+        if (tab.internal != null || wv == null) return null
+        suspend fun js(code: String): String = suspendCancellableCoroutine { c ->
+            wv.evaluateJavascript(code) { r -> if (c.isActive) c.resume(try { JSONArray("[$r]").optString(0) } catch (_: Exception) { "" }) }
+        }
+        val grab = js(if (at == null) save.grabScript else save.grabScript.replaceFirst("P=null;", "P=[${at.x},${at.y}];"))
+        val article = js("(function(){var s=String(getSelection()||'').trim();if(s)return s;var e=document.querySelector('article')||document.querySelector('main,[role=main]')||document.body;return e?e.innerText:''})()")
+        val file: File? = if (!whole) null else suspendCancellableCoroutine<File?> { c ->
+            val to = File(appContext.cacheDir, "page-snapshot.mhtml")
+            to.delete()
+            wv.saveWebArchive(to.absolutePath, false) { if (c.isActive) c.resume(to.takeIf { it.length() > 0 }) }
+        }
+        return PageSnapshot(wv.url ?: tab.url, wv.title?.takeIf { it.isNotBlank() } ?: tab.title, tab.isPrivate, grab, article, file)
     }
 
     private fun prepareDmImage(uri: Uri): ByteArray? {
@@ -3734,6 +3835,7 @@ class BrowserController(val activity: Activity) {
 
     fun onPause() {
         tv.pause()
+        videos.pause()
         webViews.values.forEach { runCatching { it.onPause() } }
     }
 
@@ -3759,6 +3861,9 @@ class BrowserController(val activity: Activity) {
             ai.shutdown()
             books.shutdown()
             tv.shutdown()
+            webFiles.close()
+            videos.stop()
+            music.stop()
             exoPlayer?.release()
             exoPlayer = null
         } catch (_: Exception) {

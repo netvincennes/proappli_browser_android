@@ -73,13 +73,15 @@ android {
             useLegacyPackaging = true
             excludes += listOf("lib/*/libsherpa-onnx-c-api.so", "lib/*/libsherpa-onnx-cxx-api.so")
             for (abi in listOf("armeabi-v7a", "x86")) excludes += listOf("lib/$abi/libonnxruntime.so", "lib/$abi/libsherpa-onnx-jni.so")
+            // yt-dlp : mêmes téléphones.
+            for (abi in listOf("armeabi-v7a", "x86")) excludes += "lib/$abi/{libpython,libpython.zip,libqjs}.so"
         }
     }
 }
 
 androidComponents {
     // x86_64 : ordinateurs et téléphones virtuels, pour les essais seulement.
-    onVariants(selector().withBuildType("release")) { it.packaging.jniLibs.excludes.addAll("lib/x86_64/libonnxruntime.so", "lib/x86_64/libsherpa-onnx-jni.so") }
+    onVariants(selector().withBuildType("release")) { it.packaging.jniLibs.excludes.addAll("lib/x86_64/libonnxruntime.so", "lib/x86_64/libsherpa-onnx-jni.so", "lib/x86_64/{libpython,libpython.zip,libqjs}.so") }
 }
 
 kotlin {
@@ -98,6 +100,7 @@ dependencies {
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.sherpa.onnx)
     implementation(libs.bzip2)
+    implementation(libs.youtubedl)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.tooling.preview)

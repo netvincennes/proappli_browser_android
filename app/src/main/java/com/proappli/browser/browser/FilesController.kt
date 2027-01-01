@@ -305,6 +305,17 @@ class FilesController(
         }
     }
 
+    /** Copie des fichiers choisis dans le dossier dir ; renvoie combien l'ont été. Les originaux restent à leur place. */
+    suspend fun copyIn(uris: List<Uri>, dir: String, accept: (String) -> Boolean): Int = withContext(IO) {
+        val f = folder ?: return@withContext 0
+        uris.count { u ->
+            val name = nameOf(u)
+            accept(name) && runCatching {
+                context.contentResolver.openInputStream(u)?.use { f.tree.copy(dir, f.freeName(dir, UserFolder.cleanName(name.substringBeforeLast('.'), "fichier") + "." + name.substringAfterLast('.')), it) }
+            }.getOrNull() != null
+        }
+    }
+
     companion object {
         /** Une seule opération à la fois sur le dossier. */
         @OptIn(ExperimentalCoroutinesApi::class)

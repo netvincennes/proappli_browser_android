@@ -56,6 +56,7 @@ import com.proappli.browser.data.FileEntry
 import com.proappli.browser.data.SpeechModel
 import com.proappli.browser.data.Transcript
 import com.proappli.browser.data.UserFolder
+import com.proappli.browser.data.t
 
 private val LABELS = mapOf(
     "documents" to "Projets et documents", "books" to "Livres", "images" to "Images", "videos" to "Vidéos", "music" to "Musique",
@@ -185,6 +186,7 @@ fun FilesScreen(controller: BrowserController) {
                     Text("⋮")
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         if (!e.dir) DropdownMenuItem(text = { Text("Ouvrir avec…") }, onClick = { menu = false; files.openWith(e.path) })
+                        if (!e.dir) DropdownMenuItem(text = { Text(t("Partager par un lien…")) }, onClick = { menu = false; controller.shareByLink(files.uri(e.path), e.name) })
                         DropdownMenuItem(text = { Text("Renommer") }, onClick = { menu = false; naming = e.name.let { if (e.dir) it else it.substringBeforeLast('.') } to e })
                         DropdownMenuItem(text = { Text("Effacer") }, onClick = { menu = false; deleting = e })
                     }

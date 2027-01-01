@@ -1,6 +1,11 @@
 package com.proappli.browser.ui
 
 import com.proappli.browser.data.Credits
+import com.proappli.browser.data.I18n
+import com.proappli.browser.data.t
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.FilterChip
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.background
@@ -412,6 +417,7 @@ fun HistoryScreen(controller: BrowserController) {
 
 // ------------------------------------------------------------------ Paramètres
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(controller: BrowserController) {
     val s = controller.settings
@@ -446,6 +452,14 @@ fun SettingsScreen(controller: BrowserController) {
             "Cookies, cache et stockage local supprimés quand l'application se termine.",
             s.clean_on_exit,
         ) { controller.updateSettings(s.copy(clean_on_exit = it)) }
+
+        Spacer(Modifier.height(12.dp))
+        Text(t("Langue"), style = MaterialTheme.typography.titleMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            (listOf(I18n.AUTO to t("Comme le téléphone")) + I18n.languages()).forEach { (code, name) ->
+                FilterChip(selected = s.language == code, onClick = { controller.updateSettings(s.copy(language = code)) }, label = { Text(name) })
+            }
+        }
 
         Spacer(Modifier.height(12.dp))
         Text("Thème", style = MaterialTheme.typography.titleMedium)

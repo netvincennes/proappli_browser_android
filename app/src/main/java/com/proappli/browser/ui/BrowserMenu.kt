@@ -39,7 +39,7 @@ import com.proappli.browser.browser.BrowserController
 import com.proappli.browser.browser.TabState
 
 /** Ce que fait une case du menu : ouvrir une page (pb:// ou site) ou lancer une action. */
-enum class MenuAction { NEW_TAB, PRIVATE_TAB, FULLSCREEN, DISPLAY, COPY_LINK, SHARE_NOSTR, PRINT, SAVE_PAGE, FEEDBACK, QUIT }
+enum class MenuAction { NEW_TAB, PRIVATE_TAB, FULLSCREEN, DISPLAY, COPY_LINK, SHARE_NOSTR, PRINT, SAVE, DOWNLOADS, FEEDBACK, QUIT }
 
 /** Contenu du menu ⋮. Toute page pb:// doit y figurer : MenuTest le vérifie. */
 object MenuTiles {
@@ -49,23 +49,24 @@ object MenuTiles {
             HomeTile("Onglet privé", Icons.Default.Lock, action = MenuAction.PRIVATE_TAB),
             HomeTile("Favoris", NavIcons.STAR, "pb://bookmarks"),
             HomeTile("Historique", NavIcons.HISTORY, "pb://history"),
+            HomeTile("Télécharge\u00adments", NavIcons.SAVE, action = MenuAction.DOWNLOADS),
             HomeTile("Mots de passe", NavIcons.PASSWORDS, "pb://passwords"),
             HomeTile("Plein écran", NavIcons.FULLSCREEN, action = MenuAction.FULLSCREEN),
-            HomeTile("Affichage", NavIcons.DISPLAY, action = MenuAction.DISPLAY),
             HomeTile("Paramètres", Icons.Default.Settings, "pb://settings"),
         )
     }
     val PAGE by lazy {
         listOf(
+            HomeTile("Enregistrer…", NavIcons.SAVE, action = MenuAction.SAVE),
             HomeTile("Copier le lien", NavIcons.COPY, action = MenuAction.COPY_LINK),
             HomeTile("Partager sur Nostr", NavIcons.FEED, action = MenuAction.SHARE_NOSTR),
-            HomeTile("Imprimer ou PDF", NavIcons.PRINT, action = MenuAction.PRINT),
-            HomeTile("Enregistrer la page", NavIcons.SAVE, action = MenuAction.SAVE_PAGE),
+            HomeTile("Imprimer", NavIcons.PRINT, action = MenuAction.PRINT),
         )
     }
     val TALK by lazy { HomeTiles.TALK + HomeTile("Identité Nostr", NavIcons.IDENTITY, "pb://nostr") }
     val HELP by lazy {
         listOf(
+            HomeTile("Affichage", NavIcons.DISPLAY, action = MenuAction.DISPLAY),
             HomeTile("Choix de l’IA", NavIcons.AI, "pb://ai"),
             HomeTile("DNS", NavIcons.DNS, "pb://dns"),
             HomeTile("Mises à jour", Icons.Default.Refresh, "pb://update"),
@@ -81,7 +82,7 @@ object MenuTiles {
 /** Menu ⋮ : un volet en bas de l'écran, à portée du pouce, avec toutes les entrées visibles, sans sous-menu. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BrowserMenu(controller: BrowserController, active: TabState?, expanded: Boolean, close: () -> Unit, savePage: () -> Unit) {
+fun BrowserMenu(controller: BrowserController, active: TabState?, expanded: Boolean, close: () -> Unit) {
     var display by remember { mutableStateOf(false) }
     if (display) DisplayDialog(controller) { display = false }
     if (!expanded) return
@@ -98,7 +99,7 @@ fun BrowserMenu(controller: BrowserController, active: TabState?, expanded: Bool
             MenuAction.COPY_LINK -> controller.copyCurrentLink()
             MenuAction.SHARE_NOSTR -> controller.shareCurrentPageOnNostr()
             MenuAction.PRINT -> controller.printCurrentPage()
-            MenuAction.SAVE_PAGE -> savePage()
+            MenuAction.SAVE, MenuAction.DOWNLOADS -> controller.save.show()
             MenuAction.FEEDBACK -> controller.openFeedback()
             MenuAction.QUIT -> controller.quit()
         }

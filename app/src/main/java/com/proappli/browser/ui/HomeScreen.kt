@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,9 +51,12 @@ object HomeTiles {
             HomeTile("Météo", NavIcons.WEATHER, "pb://weather"),
             HomeTile("TV", NavIcons.TV, "pb://tv"),
             HomeTile("Radios", NavIcons.MUSIC, "pb://music"),
+            HomeTile("Vidéos", NavIcons.VIDEO, "pb://videos"),
+            HomeTile("Images", NavIcons.IMAGE, "pb://images"),
             HomeTile("Livres", NavIcons.BOOKS, "pb://books"),
             HomeTile("Jeux", NavIcons.PLAY, "pb://play"),
             HomeTile("Fichiers", NavIcons.FILES, "pb://files"),
+            HomeTile("Envoyer", NavIcons.SEND, "pb://links"),
             HomeTile("ProAppli", NavIcons.WEB, "https://proappli.com/"),
         )
     }
@@ -60,6 +64,8 @@ object HomeTiles {
         listOf(
             HomeTile("Messages", NavIcons.DM, "pb://dm"),
             HomeTile("Fil public", NavIcons.FEED, "pb://feed"),
+            HomeTile("Forums", NavIcons.FORUMS, "pb://forums"),
+            HomeTile("Annonces", NavIcons.ADS, "pb://ads"),
             HomeTile("Contacts", NavIcons.CONTACTS, "pb://contacts"),
             HomeTile("Zaps", NavIcons.ZAPS, "pb://zaps"),
         )
@@ -147,7 +153,7 @@ private fun Tile(tile: HomeTile, modifier: Modifier, maxLines: Int, onClick: () 
         Spacer(Modifier.height(4.dp))
         Text(
             tile.label,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium.copy(hyphens = Hyphens.Auto),
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
             maxLines = maxLines,

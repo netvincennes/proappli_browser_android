@@ -1,0 +1,106 @@
+{
+ "Facebook": {
+  "hosts": [
+   "facebook.com",
+   "fb.watch"
+  ],
+  "post": "/posts/|/videos?/|/reel/|/watch/?\\?|/permalink|story_fbid=|/photo|/share/|fb\\.watch/\\w"
+ },
+ "Instagram": {
+  "hosts": [
+   "instagram.com"
+  ],
+  "post": "/(?:p|reels?|tv)/[\\w-]+|/stories/"
+ },
+ "TikTok": {
+  "hosts": [
+   "tiktok.com"
+  ],
+  "post": "/(?:video|photo)/\\d+|//v[mt]\\.tiktok\\.com/\\w|/t/\\w"
+ },
+ "X": {
+  "hosts": [
+   "x.com",
+   "twitter.com"
+  ],
+  "post": "/status/\\d+"
+ },
+ "Threads": {
+  "hosts": [
+   "threads.net",
+   "threads.com"
+  ],
+  "post": "/post/[\\w-]+"
+ },
+ "Reddit": {
+  "hosts": [
+   "reddit.com",
+   "redd.it"
+  ],
+  "post": "/comments/|/s/\\w|v\\.redd\\.it/\\w"
+ },
+ "Pinterest": {
+  "hosts": [
+   "pinterest.com",
+   "pinterest.fr",
+   "pin.it"
+  ],
+  "post": "/pin/|pin\\.it/\\w"
+ },
+ "LinkedIn": {
+  "hosts": [
+   "linkedin.com"
+  ],
+  "post": "/posts/|/feed/update/|/events/"
+ },
+ "Bluesky": {
+  "hosts": [
+   "bsky.app"
+  ],
+  "post": "/post/\\w+"
+ },
+ "Telegram": {
+  "hosts": [
+   "t.me"
+  ],
+  "post": "t\\.me/(?:s/)?\\w+/\\d+"
+ },
+ "VK": {
+  "hosts": [
+   "vk.com",
+   "vk.ru",
+   "vkvideo.ru"
+  ],
+  "post": "wall-?\\d+_\\d+|video-?\\d+_\\d+|clip-?\\d+_\\d+"
+ },
+ "Tumblr": {
+  "hosts": [
+   "tumblr.com"
+  ],
+  "post": "/\\d{8,}|/post/\\d+"
+ },
+ "Snapchat": {
+  "hosts": [
+   "snapchat.com"
+  ],
+  "post": "/spotlight/"
+ },
+ "Truth Social": {
+  "hosts": [
+   "truthsocial.com"
+  ],
+  "post": "/posts/\\d+|/@\\w+/\\d+"
+ },
+ "Twitch": {
+  "hosts": [
+   "twitch.tv"
+  ],
+  "post": "/videos/\\d+|/clip/|clips\\.twitch\\.tv/\\w"
+ },
+ "SoundCloud": {
+  "hosts": [
+   "soundcloud.com"
+  ],
+  "post": "soundcloud\\.com/[\\w-]+/[\\w-]+"
+ }
+}
