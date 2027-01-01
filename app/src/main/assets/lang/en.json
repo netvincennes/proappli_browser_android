@@ -1,5 +1,7 @@
 {
  "_name": "English",
+ "Ouvert": "Open",
+ "Fermé": "Closed",
  "Votre dossier est introuvable.": "Your folder cannot be found.",
  "Les étiquettes des images sont illisibles pour le moment.": "Image tags cannot be read right now.",
  "Le fichier des étiquettes (databases/images.json) est abîmé.": "The tags file (databases/images.json) is damaged.",

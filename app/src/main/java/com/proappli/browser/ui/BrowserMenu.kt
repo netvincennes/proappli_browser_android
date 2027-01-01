@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -16,6 +18,8 @@ import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
@@ -25,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,6 +38,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.proappli.browser.browser.BrowserController
 import com.proappli.browser.browser.TabState
@@ -49,6 +58,7 @@ object MenuTiles {
             HomeTile("Télécharge\u00adments", NavIcons.SAVE, action = MenuAction.DOWNLOADS),
             HomeTile("Mots de passe", NavIcons.PASSWORDS, "pb://passwords"),
             HomeTile("Plein écran", NavIcons.FULLSCREEN, action = MenuAction.FULLSCREEN),
+            HomeTile("Affichage", NavIcons.DISPLAY, action = MenuAction.DISPLAY),
             HomeTile("Paramètres", Icons.Default.Settings, "pb://settings"),
         )
     }
@@ -62,7 +72,6 @@ object MenuTiles {
     val TALK by lazy { HomeTiles.TALK + HomeTile("Identité Nostr", NavIcons.IDENTITY, "pb://nostr") }
     val HELP by lazy {
         listOf(
-            HomeTile("Affichage", NavIcons.DISPLAY, action = MenuAction.DISPLAY),
             HomeTile("Choix de l’IA", NavIcons.AI, "pb://ai"),
             HomeTile("DNS", NavIcons.DNS, "pb://dns"),
             HomeTile("Mises à jour", Icons.Default.Refresh, "pb://update"),
@@ -75,7 +84,7 @@ object MenuTiles {
     val ALL by lazy { BROWSER + PAGE + HomeTiles.DISCOVER + TALK + HELP }
 }
 
-/** Menu ⋮ : un volet en bas de l'écran, à portée du pouce, avec toutes les entrées visibles, sans sous-menu. */
+/** Menu ⋮ : un volet en bas de l'écran, à portée du pouce, le plus utile visible, le reste dans trois sections à déplier. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BrowserMenu(controller: BrowserController, active: TabState?, expanded: Boolean, close: () -> Unit) {
@@ -105,6 +114,27 @@ fun BrowserMenu(controller: BrowserController, active: TabState?, expanded: Bool
         Spacer(Modifier.height(12.dp))
     }
 
+    // Une seule section ouverte à la fois : le menu reste court.
+    var unfolded by remember { mutableStateOf("") }
+
+    @Composable
+    fun folding(title: String, tiles: List<HomeTile>) {
+        val shown = unfolded == title
+        val state = if (shown) t("Ouvert") else t("Fermé")
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = Role.Button) { unfolded = if (shown) "" else title }
+                .semantics { heading(); stateDescription = state },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Icon(if (shown) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, contentDescription = null)
+        }
+        if (shown) {
+            TileGrid(tiles, maxLines = 2, onOpen = open)
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+
     ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding()) {
             if (webMode) {
@@ -114,9 +144,9 @@ fun BrowserMenu(controller: BrowserController, active: TabState?, expanded: Bool
             }
             // Sur un site, « Enregistrer… » ouvre déjà le volet des téléchargements.
             section(t("Navigateur"), if (webMode) MenuTiles.BROWSER.filter { it.action != MenuAction.DOWNLOADS } else MenuTiles.BROWSER)
-            section(t("Découvrir"), HomeTiles.DISCOVER)
-            section(t("Communiquer"), MenuTiles.TALK)
-            section(t("Réglages et aide"), MenuTiles.HELP)
+            folding(t("Découvrir"), HomeTiles.DISCOVER)
+            folding(t("Communiquer"), MenuTiles.TALK)
+            folding(t("Réglages et aide"), MenuTiles.HELP)
         }
     }
 }
