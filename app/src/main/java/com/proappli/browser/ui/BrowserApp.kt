@@ -1,5 +1,9 @@
 package com.proappli.browser.ui
 
+import kotlinx.coroutines.delay
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import com.proappli.browser.data.t
 import android.view.ViewTreeObserver
 import android.widget.FrameLayout
@@ -316,7 +320,8 @@ private fun TabsBar(controller: BrowserController, onProfileClick: () -> Unit) {
 @Composable
 private fun AddressBar(controller: BrowserController, active: TabState?, canBack: Boolean, bottomBar: Boolean, onProfileClick: () -> Unit) {
     val focusManager = LocalFocusManager.current
-    var text by remember { mutableStateOf("") }
+    var text by remember { mutableStateOf(TextFieldValue("")) }
+    var focused by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     fun displayUrl(tab: TabState?): String = when {
         tab == null -> ""
@@ -324,7 +329,9 @@ private fun AddressBar(controller: BrowserController, active: TabState?, canBack
         else -> tab.url
     }
 
-    LaunchedEffect(active?.id, active?.url, active?.internal) { text = displayUrl(active) }
+    LaunchedEffect(active?.id, active?.url, active?.internal) { text = TextFieldValue(displayUrl(active)) }
+    // Toucher l’adresse la sélectionne en entier : on tape la suivante sans rien effacer. Le court délai laisse passer le curseur posé par le doigt ; si la frappe a déjà commencé, on n’y touche plus.
+    LaunchedEffect(focused) { if (focused) { val before = text.text; delay(80); if (text.text == before) text = text.copy(selection = TextRange(0, before.length)) } }
 
     Row(
         modifier = Modifier
@@ -345,13 +352,13 @@ private fun AddressBar(controller: BrowserController, active: TabState?, canBack
         OutlinedTextField(
             value = text,
             onValueChange = { text = it },
-            modifier = Modifier.weight(1f).heightIn(min = 46.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 46.dp).onFocusChanged { focused = it.isFocused },
             singleLine = true,
             placeholder = { Text(t("Rechercher ou saisir une adresse"), fontSize = 13.sp, maxLines = 1) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = {
                 focusManager.clearFocus()
-                controller.navigate(controller.activeTabId, text)
+                controller.navigate(controller.activeTabId, text.text)
             }),
             textStyle = TextStyle(fontSize = 14.sp),
             shape = RoundedCornerShape(22.dp),
