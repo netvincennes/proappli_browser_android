@@ -3,6 +3,9 @@ package com.proappli.browser.ui
 import com.proappli.browser.data.Credits
 import com.proappli.browser.data.I18n
 import com.proappli.browser.data.t
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.FilterChip
@@ -319,21 +322,16 @@ fun BookmarksScreen(controller: BrowserController) {
 @Composable
 fun HistoryScreen(controller: BrowserController) {
     LaunchedEffect(Unit) { controller.loadHistory() }
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp)
-    ) {
-        Text(t("Historique"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(4.dp))
-        if (controller.historyItems.isEmpty()) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {      // seules les lignes visibles sont dessinées
+        item { Text(t("Historique"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(4.dp)) }
+        if (controller.historyItems.isEmpty()) item {
             Text(
                 if (controller.historyLoading) t("Chargement…") else t("Historique vide. Les onglets privés n'y figurent jamais."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        } else {
-            controller.historyItems.forEach { h ->
+        }
+        items(controller.historyItems) { h ->
                 Column(
                     Modifier
                         .fillMaxWidth()
@@ -354,14 +352,13 @@ fun HistoryScreen(controller: BrowserController) {
                     )
                 }
                 HorizontalDivider()
-            }
         }
-        Spacer(Modifier.height(16.dp))
+        item { Spacer(Modifier.height(16.dp))
         OutlinedButton(onClick = { controller.clearBrowsingData() }, modifier = Modifier.fillMaxWidth()) {
             Text(t("Effacer l'historique et les données de navigation"))
         }
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) { Text(t("Retour à l'accueil")) }
+        OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) { Text(t("Retour à l'accueil")) } }
     }
 }
 

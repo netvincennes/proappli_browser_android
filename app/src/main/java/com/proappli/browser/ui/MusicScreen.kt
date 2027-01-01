@@ -1,15 +1,16 @@
 package com.proappli.browser.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.proappli.browser.browser.BrowserController
+import com.proappli.browser.data.RadioStation
 import com.proappli.browser.data.t
 
 /** Radios web (pb://music) : presets du bureau + radios personnelles dans profiles/default/radios.json. */
@@ -45,12 +47,13 @@ fun MusicScreen(controller: BrowserController) {
         return
     }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp)
-    ) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val q = query.trim().lowercase()
+    val list = if (podcasts) emptyList() else controller.radios.filter { q.isEmpty() || it.name.lowercase().contains(q) || it.country.lowercase().contains(q) }
+
+    // Seules les radios visibles sont dessinées : les fabriquer toutes d'un coup bloquait les téléphones lents.
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
+        item { Column {
         Text(t("Musique, radios et podcasts"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         MusicTabs(tab) { tab = it }
         Spacer(Modifier.height(8.dp))
@@ -83,11 +86,12 @@ fun MusicScreen(controller: BrowserController) {
             Spacer(Modifier.height(4.dp))
         }
 
-        if (podcasts) PodcastsPanel(controller) else RadioList(controller)
-        Spacer(Modifier.height(16.dp))
-        OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) {
+        if (podcasts) PodcastsPanel(controller) else RadioForm(controller, query, list.size) { query = it }
+        } }
+        items(list) { RadioRow(controller, it) }
+        item { Spacer(Modifier.height(16.dp)); OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) {
             Text(t("Retour à l'accueil"))
-        }
+        } }
     }
 }
 
@@ -99,14 +103,12 @@ private fun MusicTabs(tab: Int, choose: (Int) -> Unit) = TabRow(selectedTabIndex
 }
 
 @Composable
-private fun RadioList(controller: BrowserController) {
-    var query by remember { mutableStateOf("") }
+private fun RadioForm(controller: BrowserController, query: String, count: Int, onQuery: (String) -> Unit) {
     var newName by remember { mutableStateOf("") }
     var newUrl by remember { mutableStateOf("") }
-    val playingUrl = controller.radioPlayingUrl
     OutlinedTextField(
         value = query,
-        onValueChange = { query = it },
+        onValueChange = onQuery,
         placeholder = { Text(t("Filtrer (nom, pays…)")) },
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
@@ -137,29 +139,27 @@ private fun RadioList(controller: BrowserController) {
     }
     Spacer(Modifier.height(12.dp))
 
-    val q = query.trim().lowercase()
-    val list = controller.radios.filter {
-        q.isEmpty() || it.name.lowercase().contains(q) || it.country.lowercase().contains(q)
-    }
-    Text(t("{0} radio(s)", list.size), style = MaterialTheme.typography.labelLarge)
-    list.forEach { station ->
-        val playing = station.url == playingUrl
-        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { controller.toggleRadioPlay(station) }) { Text(if (playing) "⏹" else "▶") }
-            Column(Modifier.weight(1f)) {
-                Text(station.name + if (station.custom) t(" (perso)") else "", maxLines = 1)
-                val sub = buildString {
-                    if (station.country.isNotEmpty()) append(station.country)
-                    if (playing) {
-                        if (isNotEmpty()) append(" · ")
-                        append(t("En lecture"))
-                    }
+    Text(t("{0} radio(s)", count), style = MaterialTheme.typography.labelLarge)
+}
+
+@Composable
+private fun RadioRow(controller: BrowserController, station: RadioStation) {
+    val playing = station.url == controller.radioPlayingUrl
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = { controller.toggleRadioPlay(station) }) { Text(if (playing) "⏹" else "▶") }
+        Column(Modifier.weight(1f)) {
+            Text(station.name + if (station.custom) t(" (perso)") else "", maxLines = 1)
+            val sub = buildString {
+                if (station.country.isNotEmpty()) append(station.country)
+                if (playing) {
+                    if (isNotEmpty()) append(" · ")
+                    append(t("En lecture"))
                 }
-                if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(onClick = { controller.toggleRadioFavorite(station) }) { Text(if (station.favorite) "★" else "☆") }
-            if (station.custom) TextButton(onClick = { controller.removeCustomRadio(station.url) }) { Text("✕") }
+            if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        HorizontalDivider()
+        TextButton(onClick = { controller.toggleRadioFavorite(station) }) { Text(if (station.favorite) "★" else "☆") }
+        if (station.custom) TextButton(onClick = { controller.removeCustomRadio(station.url) }) { Text("✕") }
     }
+    HorizontalDivider()
 }
