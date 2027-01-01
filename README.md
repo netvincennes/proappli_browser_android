@@ -1,17 +1,17 @@
 # ProAppli Private Browser — Android (com.proappli.browser)
 
-Version Android **0.15.1** du navigateur libre et local-first de ProAppli.
+Version Android **0.16.0** du navigateur libre et local-first de ProAppli.
 Application Kotlin/Compose avec **Android System WebView** (Chromium), **Nostr (NIP-07, relais, fil, messages privés, contacts)** et **zaps Lightning**.
 
 - Paquet : `com.proappli.browser` — libellé : « Private Browser »
 - Licence : GPL-3.0-or-later (voir LICENSE ; la partie serveur `proappli.com` est AGPL-3.0-or-later)
 - Signature release : clé officielle Proappli (`~/.android/proappli-release.keystore`), même certificat que Talk.
 
-## Nouveautés 0.15.1
+## Nouveautés 0.16.0
 
 - **Menu complet** : toutes les pages et actions sont de nouveau visibles, sans sous-menu, dans un volet en bas de l'écran. « Plein écran » marche partout, « Identité Nostr » est de retour.
 - **Appui long** sur une image, une vidéo ou un lien d'un site (Facebook, Instagram, TikTok, X…) : enregistrer la vidéo, le son seul, l'image, toutes les images ou le texte. Chaque fichier va dans le bon dossier de « Mes fichiers » (images, videos, music…) ; sans dossier choisi, ou en navigation privée, dans Téléchargements.
-- **Enregistrer…** (menu ⋮) : vidéo, son, images, texte, page entière `.mhtml`, PDF, et fichiers récents. Vidéos avec yt-dlp, sans ffmpeg (son en `.m4a`).
+- **Enregistrer…** (menu ⋮) : vidéo, son, images, texte, page entière `.mhtml`, PDF, et fichiers récents. Vidéos avec yt-dlp, sans ffmpeg (son en `.m4a`) ; l’application passe de 23 à 43 Mo.
 - **Mes vidéos** `pb://videos`, **Ma musique**, **Mes images** `pb://images` : lecture, albums, étiquettes, recherche d'images libres (Openverse). Mêmes fichiers que sur ordinateur.
 - **Petites annonces** `pb://ads` (NIP-99) et **forums** `pb://forums` Nostr.
 - **Envoyer un fichier** `pb://links` : gros fichiers avec PairDrop, petits fichiers (20 Mo au plus) par un lien public Blossom (`profiles/default/blossom.json`).
