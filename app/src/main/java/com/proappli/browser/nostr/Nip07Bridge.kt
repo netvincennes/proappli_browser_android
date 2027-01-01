@@ -1,5 +1,7 @@
 package com.proappli.browser.nostr
 
+import com.proappli.browser.data.t
+
 /**
  * Script injecté au démarrage de chaque document (équivalent de NIP07_STUB_JS côté bureau).
  *
@@ -82,14 +84,14 @@ object Nip07Script {
     val SHARED_HOSTS: Set<String> = setOf("proappli.com", "www.proappli.com")
 
     val KIND_LABELS: Map<Int, String> = mapOf(
-        0 to "modifier votre profil Nostr",
-        1 to "publier une note en votre nom",
-        3 to "remplacer votre liste d’abonnements",
-        4 to "envoyer un message privé",
-        5 to "supprimer des publications",
-        7 to "réagir à une publication",
-        10002 to "modifier votre liste de relais",
-        9734 to "préparer un zap (paiement)",
+        0 to t("modifier votre profil Nostr"),
+        1 to t("publier une note en votre nom"),
+        3 to t("remplacer votre liste d’abonnements"),
+        4 to t("envoyer un message privé"),
+        5 to t("supprimer des publications"),
+        7 to t("réagir à une publication"),
+        10002 to t("modifier votre liste de relais"),
+        9734 to t("préparer un zap (paiement)"),
         22242 to "vous connecter (authentification relais)",
     )
 

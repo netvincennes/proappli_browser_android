@@ -1,5 +1,6 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,22 +46,22 @@ fun DisplayDialog(controller: BrowserController, onDismiss: () -> Unit) {
     val zoom: (Float) -> Unit = { controller.updateSettings(s.copy(default_zoom = it)) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Affichage") },
+        title = { Text(t("Affichage")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Taille du texte des sites", style = MaterialTheme.typography.titleMedium)
+                Text(t("Taille du texte des sites"), style = MaterialTheme.typography.titleMedium)
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                    OutlinedButton({ zoom(TextZoom.step(s.default_zoom, false)) }, Modifier.semantics { contentDescription = "Réduire le texte" }, enabled = percent > TextZoom.MIN) { Text("A−") }
+                    OutlinedButton({ zoom(TextZoom.step(s.default_zoom, false)) }, Modifier.semantics { contentDescription = t("Réduire le texte") }, enabled = percent > TextZoom.MIN) { Text("A−") }
                     Text("$percent %", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                    OutlinedButton({ zoom(TextZoom.step(s.default_zoom, true)) }, Modifier.semantics { contentDescription = "Agrandir le texte" }, enabled = percent < TextZoom.MAX) { Text("A+") }
+                    OutlinedButton({ zoom(TextZoom.step(s.default_zoom, true)) }, Modifier.semantics { contentDescription = t("Agrandir le texte") }, enabled = percent < TextZoom.MAX) { Text("A+") }
                 }
-                if (percent != 100) TextButton({ zoom(1f) }) { Text("Revenir à 100 %") }
+                if (percent != 100) TextButton({ zoom(1f) }) { Text(t("Revenir à 100 %")) }
                 Spacer(Modifier.height(12.dp))
-                Text("Thème", style = MaterialTheme.typography.titleMedium)
-                ThemeOption(controller, "auto", "Système (clair / sombre)", null)
+                Text(t("Thème"), style = MaterialTheme.typography.titleMedium)
+                ThemeOption(controller, "auto", t("Système (clair / sombre)"), null)
                 themes.forEach { ThemeOption(controller, it.id, it.name, it.accent) }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text("Fermer") } },
+        confirmButton = { TextButton(onDismiss) { Text(t("Fermer")) } },
     )
 }

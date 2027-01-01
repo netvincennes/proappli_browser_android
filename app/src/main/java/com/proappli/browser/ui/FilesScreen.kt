@@ -1,5 +1,6 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.I18n
 import android.Manifest
 import android.net.Uri
 import android.os.Build
@@ -63,7 +64,7 @@ private val LABELS = mapOf(
     "webpages" to "Pages web", "bookmarks" to "Marque-pages", "databases" to "Bases de données", "bookmarks/daily" to "Tous les jours (daily)",
 )
 
-private fun label(e: FileEntry) = LABELS[e.path] ?: e.name.removeSuffix(".url")
+private fun label(e: FileEntry) = LABELS[e.path]?.let { I18n.text(it) } ?: e.name.removeSuffix(".url")
 
 private fun icon(e: FileEntry) = when {
     e.dir -> "📁"
@@ -84,20 +85,16 @@ fun FilesScreen(controller: BrowserController) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { if (it != null) files.choose(it) }
     if (files.folder == null) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-            Title("Mes fichiers")
+            Title(t("Mes fichiers"))
             if (files.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 12.dp))
             if (files.status.isNotEmpty()) Text(files.status, color = MaterialTheme.colorScheme.error)
             Text(
-                "Choisissez le dossier où ranger vos livres, liens, projets et images. Vous pourrez l’ouvrir avec n’importe quel gestionnaire de fichiers, " +
-                    "et il reste là si vous désinstallez l’application.\n\n" +
-                    "• Vous utilisez Proappli Talk ? Choisissez le même dossier que dans Talk.\n" +
-                    "• Sinon : ouvrez « Documents », créez un dossier « proappli », puis touchez « Utiliser ce dossier ».\n\n" +
-                    "Vos livres et favoris actuels y seront copiés. Vos clés et mots de passe n’y vont jamais.",
+                t("Choisissez le dossier où ranger vos livres, liens, projets et images. Vous pourrez l’ouvrir avec n’importe quel gestionnaire de fichiers, et il reste là si vous désinstallez l’application.\n\n• Vous utilisez Proappli Talk ? Choisissez le même dossier que dans Talk.\n• Sinon : ouvrez « Documents », créez un dossier « proappli », puis touchez « Utiliser ce dossier ».\n\nVos livres et favoris actuels y seront copiés. Vos clés et mots de passe n’y vont jamais."),
                 Modifier.padding(vertical = 10.dp),
             )
-            Button(onClick = { pick.launch(null) }, modifier = Modifier.fillMaxWidth()) { Text(if (files.chosen) "Choisir un autre dossier" else "Choisir mon dossier") }
-            if (files.chosen) OutlinedButton(onClick = { files.open() }, modifier = Modifier.fillMaxWidth()) { Text("Réessayer") }
-            OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) { Text("Retour à l'accueil") }
+            Button(onClick = { pick.launch(null) }, modifier = Modifier.fillMaxWidth()) { Text(if (files.chosen) t("Choisir un autre dossier") else t("Choisir mon dossier")) }
+            if (files.chosen) OutlinedButton(onClick = { files.open() }, modifier = Modifier.fillMaxWidth()) { Text(t("Réessayer")) }
+            OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) { Text(t("Retour à l'accueil")) }
         }
         return
     }
@@ -105,8 +102,8 @@ fun FilesScreen(controller: BrowserController) {
         Column(Modifier.fillMaxSize().padding(12.dp)) {
             Title(path.substringAfterLast('/'))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { files.up() }) { Text("Retour aux fichiers") }
-                OutlinedButton(onClick = { files.openWith(path) }) { Text("Ouvrir avec…") }
+                OutlinedButton(onClick = { files.up() }) { Text(t("Retour aux fichiers")) }
+                OutlinedButton(onClick = { files.openWith(path) }) { Text(t("Ouvrir avec…")) }
             }
             SelectionContainer(Modifier.verticalScroll(rememberScrollState())) { Text(if (Transcript.isTranscript(path)) Transcript.readable(text) else text, Modifier.padding(vertical = 10.dp)) }
         }
@@ -131,19 +128,19 @@ fun FilesScreen(controller: BrowserController) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         item {
             Column {
-                Title(if (files.path.isEmpty()) "Mes fichiers" else LABELS[files.path] ?: files.path.substringAfterLast('/'))
+                Title(if (files.path.isEmpty()) t("Mes fichiers") else LABELS[files.path]?.let { I18n.text(it) } ?: files.path.substringAfterLast('/'))
                 if (files.path.isNotEmpty()) Text(files.path.replace("/", " › "), style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(
-                    value = q, onValueChange = { q = it }, label = { Text("Chercher dans tous mes fichiers") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    value = q, onValueChange = { q = it }, label = { Text(t("Chercher dans tous mes fichiers")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { files.search(q) }),
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { files.search(q) }, enabled = q.isNotBlank()) { Text("Chercher") }
-                    if (!private && tr.supported && !tr.running) OutlinedButton(onClick = { media.launch(arrayOf("audio/*", "video/*")) }) { Text("📝 Son ou vidéo en texte") }
-                    if (files.path.isNotEmpty() || files.found.isNotEmpty()) OutlinedButton(onClick = { q = ""; files.up() }) { Text("↑ Remonter") }
+                    Button(onClick = { files.search(q) }, enabled = q.isNotBlank()) { Text(t("Chercher")) }
+                    if (!private && tr.supported && !tr.running) OutlinedButton(onClick = { media.launch(arrayOf("audio/*", "video/*")) }) { Text(t("📝 Son ou vidéo en texte")) }
+                    if (files.path.isNotEmpty() || files.found.isNotEmpty()) OutlinedButton(onClick = { q = ""; files.up() }) { Text(t("↑ Remonter")) }
                     if (!private) {
-                        OutlinedButton(onClick = { naming = "" to null }) { Text("Nouveau projet") }
-                        if (files.path.isNotEmpty() && files.found.isEmpty()) OutlinedButton(onClick = { add.launch(arrayOf("*/*")) }) { Text("Ajouter un fichier") }
+                        OutlinedButton(onClick = { naming = "" to null }) { Text(t("Nouveau projet")) }
+                        if (files.path.isNotEmpty() && files.found.isEmpty()) OutlinedButton(onClick = { add.launch(arrayOf("*/*")) }) { Text(t("Ajouter un fichier")) }
                     }
                 }
                 if (tr.status.isNotEmpty() && !private) Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -151,19 +148,19 @@ fun FilesScreen(controller: BrowserController) {
                     if (tr.running) {
                         if (tr.percent >= 0) LinearProgressIndicator(progress = { tr.percent / 100f }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
                         else LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 6.dp))
-                        Text("Vous pouvez éteindre l’écran ou changer d’application.", style = MaterialTheme.typography.bodySmall)
+                        Text(t("Vous pouvez éteindre l’écran ou changer d’application."), style = MaterialTheme.typography.bodySmall)
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (tr.running) OutlinedButton(onClick = { tr.stop() }) { Text("Arrêter") }
+                        if (tr.running) OutlinedButton(onClick = { tr.stop() }) { Text(t("Arrêter")) }
                         else {
-                            tr.done?.let { p -> Button(onClick = { files.read(p) }) { Text("Ouvrir le texte") } }
-                            OutlinedButton(onClick = { tr.close() }) { Text("Fermer") }
+                            tr.done?.let { p -> Button(onClick = { files.read(p) }) { Text(t("Ouvrir le texte")) } }
+                            OutlinedButton(onClick = { tr.close() }) { Text(t("Fermer")) }
                         }
                     }
                 }
                 if (files.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 6.dp))
                 if (files.status.isNotEmpty()) Text(files.status)
-                if (files.entries.isEmpty() && !files.busy && files.found.isEmpty()) Text("Ce dossier est vide.", Modifier.padding(vertical = 12.dp))
+                if (files.entries.isEmpty() && !files.busy && files.found.isEmpty()) Text(t("Ce dossier est vide."), Modifier.padding(vertical = 12.dp))
             }
         }
         items(files.entries, key = { it.path }) { e ->
@@ -178,17 +175,17 @@ fun FilesScreen(controller: BrowserController) {
                     if (files.found.isNotEmpty()) Text(e.path, style = MaterialTheme.typography.bodySmall)
                 }
                 if (!e.dir && !private && tr.supported && Transcript.isMedia(e.name)) TextButton(
-                    onClick = { wanted(files.uri(e.path), e.name) }, enabled = !tr.running, modifier = Modifier.semantics { contentDescription = "Transcrire ${label(e)} en texte" },
+                    onClick = { wanted(files.uri(e.path), e.name) }, enabled = !tr.running, modifier = Modifier.semantics { contentDescription = t("Transcrire {0} en texte", label(e)) },
                 ) { Text("📝") }
                 if (!FilesController.fixed(e) && !private) TextButton(
-                    onClick = { menu = true }, modifier = Modifier.semantics { contentDescription = "Actions pour ${label(e)}" },
+                    onClick = { menu = true }, modifier = Modifier.semantics { contentDescription = t("Actions pour {0}", label(e)) },
                 ) {
                     Text("⋮")
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        if (!e.dir) DropdownMenuItem(text = { Text("Ouvrir avec…") }, onClick = { menu = false; files.openWith(e.path) })
+                        if (!e.dir) DropdownMenuItem(text = { Text(t("Ouvrir avec…")) }, onClick = { menu = false; files.openWith(e.path) })
                         if (!e.dir) DropdownMenuItem(text = { Text(t("Partager par un lien…")) }, onClick = { menu = false; controller.shareByLink(files.uri(e.path), e.name) })
-                        DropdownMenuItem(text = { Text("Renommer") }, onClick = { menu = false; naming = e.name.let { if (e.dir) it else it.substringBeforeLast('.') } to e })
-                        DropdownMenuItem(text = { Text("Effacer") }, onClick = { menu = false; deleting = e })
+                        DropdownMenuItem(text = { Text(t("Renommer")) }, onClick = { menu = false; naming = e.name.let { if (e.dir) it else it.substringBeforeLast('.') } to e })
+                        DropdownMenuItem(text = { Text(t("Effacer")) }, onClick = { menu = false; deleting = e })
                     }
                 }
             }
@@ -196,51 +193,49 @@ fun FilesScreen(controller: BrowserController) {
         }
         item {
             Column(Modifier.padding(vertical = 14.dp)) {
-                Text("Dossier commun avec Proappli Talk si vous y avez choisi le même.", style = MaterialTheme.typography.bodySmall)
+                Text(t("Dossier commun avec Proappli Talk si vous y avez choisi le même."), style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(6.dp))
-                if (tr.installed && !tr.running) OutlinedButton(onClick = { forget = true }, modifier = Modifier.fillMaxWidth()) { Text("Effacer le modèle de transcription (${tr.installedMb} Mo)") }
-                OutlinedButton(onClick = { pick.launch(null) }, modifier = Modifier.fillMaxWidth()) { Text("Choisir un autre dossier") }
-                OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) { Text("Retour à l'accueil") }
+                if (tr.installed && !tr.running) OutlinedButton(onClick = { forget = true }, modifier = Modifier.fillMaxWidth()) { Text(t("Effacer le modèle de transcription ({0} Mo)", tr.installedMb)) }
+                OutlinedButton(onClick = { pick.launch(null) }, modifier = Modifier.fillMaxWidth()) { Text(t("Choisir un autre dossier")) }
+                OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) { Text(t("Retour à l'accueil")) }
             }
         }
     }
     toText?.let { (uri, name) ->
         AlertDialog(
             onDismissRequest = { toText = null },
-            title = { Text("Installer la transcription ?") },
+            title = { Text(t("Installer la transcription ?")) },
             text = {
-                Text("Pour écrire ce qui est dit dans vos sons et vidéos, l’application télécharge une seule fois ${SpeechModel.MEGABYTES} Mo (de préférence en Wi-Fi). " +
-                    "Ensuite tout se fait sur ce téléphone : rien n’est envoyé sur Internet.\n\nLangues : français, anglais, allemand, espagnol. " +
-                    "Le modèle vient de NVIDIA et suit ses conditions d’utilisation (NGC).")
+                Text(t("Pour écrire ce qui est dit dans vos sons et vidéos, l’application télécharge une seule fois {0} Mo (de préférence en Wi-Fi). Ensuite tout se fait sur ce téléphone : rien n’est envoyé sur Internet.\n\nLangues : français, anglais, allemand, espagnol. Le modèle vient de NVIDIA et suit ses conditions d’utilisation (NGC).", SpeechModel.MEGABYTES))
             },
-            confirmButton = { TextButton(onClick = { toText = null; transcribe(uri, name) }) { Text("Installer et transcrire") } },
-            dismissButton = { TextButton(onClick = { toText = null }) { Text("Annuler") } },
+            confirmButton = { TextButton(onClick = { toText = null; transcribe(uri, name) }) { Text(t("Installer et transcrire")) } },
+            dismissButton = { TextButton(onClick = { toText = null }) { Text(t("Annuler")) } },
         )
     }
     if (forget) AlertDialog(
         onDismissRequest = { forget = false },
-        title = { Text("Effacer le modèle de transcription ?") },
-        text = { Text("Vos textes sont gardés. Il faudra télécharger le modèle de nouveau pour transcrire.") },
-        confirmButton = { TextButton(onClick = { forget = false; tr.remove() }) { Text("Effacer") } },
-        dismissButton = { TextButton(onClick = { forget = false }) { Text("Annuler") } },
+        title = { Text(t("Effacer le modèle de transcription ?")) },
+        text = { Text(t("Vos textes sont gardés. Il faudra télécharger le modèle de nouveau pour transcrire.")) },
+        confirmButton = { TextButton(onClick = { forget = false; tr.remove() }) { Text(t("Effacer")) } },
+        dismissButton = { TextButton(onClick = { forget = false }) { Text(t("Annuler")) } },
     )
     naming?.let { (start, e) ->
         var name by remember(e) { mutableStateOf(start) }
         AlertDialog(
             onDismissRequest = { naming = null },
-            title = { Text(if (e == null) "Nouveau projet" else "Renommer") },
-            text = { OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nom") }, singleLine = true) },
-            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { naming = null; if (e == null) files.newProject(name) else files.rename(e, name) }) { Text("Valider") } },
-            dismissButton = { TextButton(onClick = { naming = null }) { Text("Annuler") } },
+            title = { Text(if (e == null) t("Nouveau projet") else t("Renommer")) },
+            text = { OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(t("Nom")) }, singleLine = true) },
+            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { naming = null; if (e == null) files.newProject(name) else files.rename(e, name) }) { Text(t("Valider")) } },
+            dismissButton = { TextButton(onClick = { naming = null }) { Text(t("Annuler")) } },
         )
     }
     deleting?.let { e ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text(if (e.dir) "Effacer ce dossier ?" else "Effacer ce fichier ?") },
-            text = { Text("« ${label(e)} »" + (if (e.dir) " et tout ce qu’il contient" else "") + " sera effacé pour toujours. Proappli Talk ne le verra plus non plus.") },
-            confirmButton = { TextButton(onClick = { deleting = null; files.delete(e) }) { Text("Effacer") } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Annuler") } },
+            title = { Text(if (e.dir) t("Effacer ce dossier ?") else t("Effacer ce fichier ?")) },
+            text = { Text("« ${label(e)} »" + (if (e.dir) t(" et tout ce qu’il contient") else "") + t(" sera effacé pour toujours. Proappli Talk ne le verra plus non plus.")) },
+            confirmButton = { TextButton(onClick = { deleting = null; files.delete(e) }) { Text(t("Effacer")) } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(t("Annuler")) } },
         )
     }
 }

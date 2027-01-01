@@ -22,7 +22,7 @@ class SpeechModel(private val dir: File) {
     /** Télécharge et vérifie. tell(pourcentage) ; 100 = préparation des fichiers. stop : vrai pour abandonner, ce qui est reçu est gardé. */
     fun install(http: OkHttpClient, tell: (Int) -> Unit, stop: () -> Boolean) {
         dir.mkdirs()
-        if (dir.usableSpace < NEEDED) throw IOException("Il faut 400 Mo libres sur le téléphone.")
+        if (dir.usableSpace < NEEDED) throw IOException(t("Il faut 400 Mo libres sur le téléphone."))
         if (!voice.isFile) fetch(http, VOICE, voice, {}, stop)
         if (!model.isFile || !tokens.isFile) {
             val pack = File(dir, "modele.tar.bz2")
@@ -34,7 +34,7 @@ class SpeechModel(private val dir: File) {
                 if (!stop()) pack.delete()
             }
         }
-        if (!ready) throw IOException("L’installation n’est pas complète. Réessayez.")
+        if (!ready) throw IOException(t("L’installation n’est pas complète. Réessayez."))
     }
 
     private fun min99(n: Long) = (100 * n / PACK.size).toInt().coerceIn(0, 99)
@@ -46,7 +46,7 @@ class SpeechModel(private val dir: File) {
         if (have < f.size) {
             val req = Request.Builder().url(BASE + f.path).apply { if (have > 0) header("Range", "bytes=$have-") }.build()
             http.newCall(req).execute().use { r ->
-                if (!r.isSuccessful) throw IOException("Téléchargement impossible (${r.code}).")
+                if (!r.isSuccessful) throw IOException(t("Téléchargement impossible ({0}).", r.code))
                 val more = r.code == 206
                 if (!more) have = 0
                 java.io.FileOutputStream(part, more).use { out ->
@@ -58,7 +58,7 @@ class SpeechModel(private val dir: File) {
                         if (n < 0) break
                         out.write(b, 0, n)
                         have += n
-                        if (have > f.size) throw IOException("Fichier inattendu.")
+                        if (have > f.size) throw IOException(t("Fichier inattendu."))
                         tell(have)
                     }
                 }
@@ -66,9 +66,9 @@ class SpeechModel(private val dir: File) {
         }
         if (sha256(part) != f.sha) {
             if (part.length() >= f.size) part.delete()
-            throw IOException("Le téléchargement est incomplet. Réessayez.")
+            throw IOException(t("Le téléchargement est incomplet. Réessayez."))
         }
-        if (!part.renameTo(to)) throw IOException("Écriture impossible.")
+        if (!part.renameTo(to)) throw IOException(t("Écriture impossible."))
     }
 
     class Remote(val path: String, val size: Long, val sha: String)
@@ -93,7 +93,7 @@ class SpeechModel(private val dir: File) {
             fun fill(a: ByteArray, len: Int): Boolean { var n = 0; while (n < len) { val k = tar.read(a, n, len - n); if (k < 0) return false; n += k }; return true }
             while (fill(head, 512) && head[0] != 0.toByte()) {
                 val path = String(head, 0, 100, Charsets.UTF_8).substringBefore('\u0000')
-                var left = String(head, 124, 12, Charsets.US_ASCII).trim(' ', '\u0000').ifEmpty { "0" }.toLongOrNull(8) ?: throw IOException("Archive illisible.")
+                var left = String(head, 124, 12, Charsets.US_ASCII).trim(' ', '\u0000').ifEmpty { "0" }.toLongOrNull(8) ?: throw IOException(t("Archive illisible."))
                 val pad = (512 - left % 512) % 512
                 val file = head[156].toInt().let { it == 0 || it == '0'.code }
                 val name = path.substringAfterLast('/')
@@ -103,7 +103,7 @@ class SpeechModel(private val dir: File) {
                     while (left > 0) {
                         if (stop()) throw InterruptedException()
                         val n = tar.read(b, 0, minOf(left, b.size.toLong()).toInt())
-                        if (n < 0) throw IOException("Archive incomplète.")
+                        if (n < 0) throw IOException(t("Archive incomplète."))
                         stream?.write(b, 0, n)
                         left -= n
                     }
@@ -113,7 +113,7 @@ class SpeechModel(private val dir: File) {
                     throw e
                 }
                 stream?.close()
-                if (out != null && !out.renameTo(File(dir, name))) throw IOException("Écriture impossible.")
+                if (out != null && !out.renameTo(File(dir, name))) throw IOException(t("Écriture impossible."))
                 if (!fill(b, pad.toInt())) break
             }
         }

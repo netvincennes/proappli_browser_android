@@ -43,14 +43,14 @@ class MediaSaver(private val context: Context, private val http: OkHttpClient) {
 
     /** Fichiers préparés dans work. progress(-1..100). Lève IOException avec une phrase claire. */
     fun run(url: String, cookies: String, audio: Boolean, work: File, id: String, step: (String, Int) -> Unit, stopped: () -> Boolean): List<File> {
-        step("Préparation…", -1)
-        try { YoutubeDL.getInstance().init(context) } catch (e: Exception) { android.util.Log.w("enregistrer", e); throw IOException("L’enregistrement des vidéos ne marche pas sur ce téléphone.") }
+        step(t("Préparation…"), -1)
+        try { YoutubeDL.getInstance().init(context) } catch (e: Exception) { android.util.Log.w("enregistrer", e); throw IOException(t("L’enregistrement des vidéos ne marche pas sur ce téléphone.")) }
         update(false)
         var error = attempt(url, cookies, audio, work, id, step, stopped)
         if (error != null && !stopped() && PageSave.why(error) != PageSave.why("no video") && update(true)) error = attempt(url, cookies, audio, work, id, step, stopped)
         if (stopped()) throw InterruptedException()
         if (error != null) throw IOException(PageSave.why(error))
-        step("Assemblage…", -1)
+        step(t("Assemblage…"), -1)
         return assemble(work, audio)
     }
 
@@ -69,7 +69,7 @@ class MediaSaver(private val context: Context, private val http: OkHttpClient) {
             // « numéro.piste.extension » : le nom lisible est donné ensuite par l'application.
             r.addOption("-o", work.path + "/%(playlist_index|1)s.%(format_id)s.%(ext)s")
             if (cookies.isNotEmpty()) { jar.writeText(cookies); r.addOption("--cookies", jar.path) }
-            YoutubeDL.getInstance().execute(r, id) { p, _, _ -> step("Téléchargement", if (p in 0f..100f) p.toInt() else -1) }
+            YoutubeDL.getInstance().execute(r, id) { p, _, _ -> step(t("Téléchargement"), if (p in 0f..100f) p.toInt() else -1) }
             return if (media(work).isEmpty()) "no video" else null
         } catch (e: YoutubeDL.CanceledException) {
             throw InterruptedException()
@@ -102,7 +102,7 @@ class MediaSaver(private val context: Context, private val http: OkHttpClient) {
                 out
             } catch (e: Exception) {
                 android.util.Log.w("enregistrer", e)
-                whole ?: throw IOException("Image et son n’ont pas pu être réunis sur ce téléphone.")
+                whole ?: throw IOException(t("Image et son n’ont pas pu être réunis sur ce téléphone."))
             }
         }
     }
@@ -139,7 +139,7 @@ class MediaSaver(private val context: Context, private val http: OkHttpClient) {
                     }
                 }
             }
-            if (xs.isEmpty()) throw IOException("aucune piste")
+            if (xs.isEmpty()) throw IOException(t("aucune piste"))
             m.start()
             started = true
             val buf = ByteBuffer.allocate(size)

@@ -1,5 +1,6 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.t
 import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
@@ -244,7 +245,7 @@ private fun BoxScope.ExitFullscreenButton(onClick: () -> Unit) {
             .padding(12.dp),
     ) {
         Text(
-            "✕ Quitter le plein écran",
+            t("✕ Quitter le plein écran"),
             color = Color.White,
             fontSize = 12.sp,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -285,7 +286,7 @@ private fun TabsBar(controller: BrowserController, onProfileClick: () -> Unit) {
                             Text("🕶 ", fontSize = 12.sp)
                         }
                         Text(
-                            text = tab.title.ifBlank { "Onglet" },
+                            text = tab.title.ifBlank { t("Onglet") },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             fontSize = 12.sp,
@@ -295,7 +296,7 @@ private fun TabsBar(controller: BrowserController, onProfileClick: () -> Unit) {
                             onClick = { controller.closeTab(tab.id) },
                             modifier = Modifier.size(28.dp),
                         ) {
-                            Icon(Icons.Default.Close, contentDescription = "Fermer l'onglet", modifier = Modifier.size(14.dp))
+                            Icon(Icons.Default.Close, contentDescription = t("Fermer l'onglet"), modifier = Modifier.size(14.dp))
                         }
                     }
                 }
@@ -304,7 +305,7 @@ private fun TabsBar(controller: BrowserController, onProfileClick: () -> Unit) {
                 onClick = { controller.newTab() },
                 modifier = Modifier.size(34.dp),
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Nouvel onglet")
+                Icon(Icons.Default.Add, contentDescription = t("Nouvel onglet"))
             }
         }
         // Avatar de profil fixe à droite de la rangée d'onglets (hors défilement).
@@ -333,20 +334,20 @@ private fun AddressBar(controller: BrowserController, active: TabState?, canBack
     ) {
         val webMode = active?.internal == null
         if (bottomBar && active?.isPrivate == true) {
-            Icon(Icons.Default.Lock, contentDescription = "Onglet privé", modifier = Modifier.padding(horizontal = 6.dp).size(20.dp))
+            Icon(Icons.Default.Lock, contentDescription = t("Onglet privé"), modifier = Modifier.padding(horizontal = 6.dp).size(20.dp))
         }
         if (canBack && !bottomBar) {
-            IconButton(onClick = { controller.uiBack() }) { Icon(Icons.Default.ArrowBack, contentDescription = "Précédent") }
+            IconButton(onClick = { controller.uiBack() }) { Icon(Icons.Default.ArrowBack, contentDescription = t("Précédent")) }
         }
         if (active?.internal != InternalPage.HOME && !bottomBar) {
-            IconButton(onClick = { controller.goHome() }) { Icon(Icons.Default.Home, contentDescription = "Accueil") }
+            IconButton(onClick = { controller.goHome() }) { Icon(Icons.Default.Home, contentDescription = t("Accueil")) }
         }
         OutlinedTextField(
             value = text,
             onValueChange = { text = it },
             modifier = Modifier.weight(1f).heightIn(min = 46.dp),
             singleLine = true,
-            placeholder = { Text("Rechercher ou saisir une adresse", fontSize = 13.sp, maxLines = 1) },
+            placeholder = { Text(t("Rechercher ou saisir une adresse"), fontSize = 13.sp, maxLines = 1) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = {
                 focusManager.clearFocus()
@@ -369,7 +370,7 @@ private fun AddressBar(controller: BrowserController, active: TabState?, canBack
         } else {
             Box {
                 IconButton(onClick = { menuOpen = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "Menu")
+                    Icon(Icons.Default.MoreVert, contentDescription = t("Menu"))
                 }
                 BrowserMenu(controller, active, menuOpen) { menuOpen = false }
             }

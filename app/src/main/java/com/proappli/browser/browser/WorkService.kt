@@ -1,5 +1,6 @@
 package com.proappli.browser.browser
 
+import com.proappli.browser.data.t
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -42,7 +43,7 @@ open class Work(val id: Int, val channel: String, val label: String, private val
         val open = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(c, 1, Intent(c, service()).setAction(WorkService.STOP), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(c, channel).setSmallIcon(R.mipmap.ic_launcher).setContentTitle(text).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
-            .setProgress(100, percent.coerceAtLeast(0), percent < 0).addAction(Notification.Action.Builder(null, "Arrêter", stop).build()).build()
+            .setProgress(100, percent.coerceAtLeast(0), percent < 0).addAction(Notification.Action.Builder(null, t("Arrêter"), stop).build()).build()
     }
 }
 

@@ -1,5 +1,6 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,29 +35,28 @@ fun UpdateScreen(controller: BrowserController) {
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Text("Mises à jour", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("Version installée : $installed", style = MaterialTheme.typography.bodyMedium)
+        Text(t("Mises à jour"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(t("Version installée : {0}", installed), style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = { controller.checkForUpdates(force = true, userInitiated = true) },
                 enabled = !controller.updateChecking,
                 modifier = Modifier.weight(1f),
-            ) { Text(if (controller.updateChecking) "Vérification…" else "Vérifier maintenant") }
+            ) { Text(if (controller.updateChecking) t("Vérification…") else t("Vérifier maintenant")) }
             OutlinedButton(
                 onClick = { controller.openInternal(controller.activeTabId, "pb://settings") },
                 modifier = Modifier.weight(1f),
-            ) { Text("Réglages") }
+            ) { Text(t("Réglages")) }
         }
         controller.updateError?.let {
             Spacer(Modifier.height(8.dp))
-            Text("Erreur : $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            Text(t("Erreur : {0}", it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
         Spacer(Modifier.height(16.dp))
         if (info == null) {
             Text(
-                "Aucune mise à jour disponible. La vérification est une simple requête vers proappli.com, " +
-                    "au plus une fois par jour et seulement si le réglage l'autorise.",
+                t("Aucune mise à jour disponible. La vérification est une simple requête vers proappli.com, au plus une fois par jour et seulement si le réglage l'autorise."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -67,9 +67,9 @@ fun UpdateScreen(controller: BrowserController) {
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(Modifier.padding(12.dp)) {
-                    Text("Nouvelle version : ${info.version}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(t("Nouvelle version : {0}", info.version), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     if (info.date.isNotBlank()) {
-                        Text("Date : ${info.date}", style = MaterialTheme.typography.bodySmall)
+                        Text(t("Date : {0}", info.date), style = MaterialTheme.typography.bodySmall)
                     }
                     if (info.notesFr.isNotBlank()) {
                         Spacer(Modifier.height(6.dp))
@@ -79,7 +79,7 @@ fun UpdateScreen(controller: BrowserController) {
                     val apk = info.apk
                     if (apk != null) {
                         Text(
-                            "APK : ${formatSize(apk.size)} — signature Ed25519 puis somme SHA-256 vérifiées avant installation.",
+                            t("APK : {0} — signature Ed25519 puis somme SHA-256 vérifiées avant installation.", formatSize(apk.size)),
                             style = MaterialTheme.typography.bodySmall,
                         )
                         Spacer(Modifier.height(8.dp))
@@ -90,35 +90,34 @@ fun UpdateScreen(controller: BrowserController) {
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             Spacer(Modifier.height(4.dp))
-                            Text("Téléchargement… $progress %", style = MaterialTheme.typography.bodySmall)
+                            Text(t("Téléchargement… {0} %", progress), style = MaterialTheme.typography.bodySmall)
                         } else {
                             Button(
                                 onClick = { controller.downloadAndInstallUpdate() },
                                 modifier = Modifier.fillMaxWidth(),
-                            ) { Text("Télécharger et installer") }
+                            ) { Text(t("Télécharger et installer")) }
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "Android demandera de confirmer l'installation. La mise à jour est signée avec la même clé " +
-                                "Proappli : elle s'installe par-dessus sans perdre vos données.",
+                            t("Android demandera de confirmer l'installation. La mise à jour est signée avec la même clé Proappli : elle s'installe par-dessus sans perdre vos données."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     } else {
-                        Text("Aucun fichier APK dans le manifeste.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        Text(t("Aucun fichier APK dans le manifeste."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
         }
         Spacer(Modifier.height(16.dp))
         OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) {
-            Text("Retour à l'accueil")
+            Text(t("Retour à l'accueil"))
         }
     }
 }
 
 private fun formatSize(bytes: Long): String {
     if (bytes <= 0) return "taille inconnue"
-    return if (bytes >= 1024 * 1024) String.format(Locale.getDefault(), "%.1f Mo", bytes / 1048576.0)
-    else String.format(Locale.getDefault(), "%.0f Ko", bytes / 1024.0)
+    return if (bytes >= 1024 * 1024) String.format(Locale.getDefault(), t("%.1f Mo"), bytes / 1048576.0)
+    else String.format(Locale.getDefault(), t("%.0f Ko"), bytes / 1024.0)
 }

@@ -73,11 +73,11 @@ class PageSave(networks: String) {
         fun why(error: String): String {
             val e = error.lowercase()
             return when {
-                Regex("log.?in|logged|cookies|authenticat|private|rate.?limit|empty media response|sensitive|nsfw|age.?restrict").containsMatchIn(e) -> "Ce site demande d’être connecté pour cette vidéo."
-                Regex("no video|no media|unsupported url|no formats|requested format|no suitable").containsMatchIn(e) -> "Aucune vidéo ni musique trouvée ici. Ouvrez d’abord la publication ou la vidéo, puis réessayez."
-                Regex("drm").containsMatchIn(e) -> "Cette vidéo est protégée contre la copie."
-                Regex("resolve|timed out|connection|network|unreachable").containsMatchIn(e) -> "Connexion impossible. Vérifiez Internet, puis réessayez."
-                else -> "Enregistrement impossible sur ce site."
+                Regex("log.?in|logged|cookies|authenticat|private|rate.?limit|empty media response|sensitive|nsfw|age.?restrict").containsMatchIn(e) -> t("Ce site demande d’être connecté pour cette vidéo.")
+                Regex("no video|no media|unsupported url|no formats|requested format|no suitable").containsMatchIn(e) -> t("Aucune vidéo ni musique trouvée ici. Ouvrez d’abord la publication ou la vidéo, puis réessayez.")
+                Regex("drm").containsMatchIn(e) -> t("Cette vidéo est protégée contre la copie.")
+                Regex("resolve|timed out|connection|network|unreachable").containsMatchIn(e) -> t("Connexion impossible. Vérifiez Internet, puis réessayez.")
+                else -> t("Enregistrement impossible sur ce site.")
             }
         }
 

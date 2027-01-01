@@ -1,5 +1,6 @@
 package com.proappli.browser.browser
 
+import com.proappli.browser.data.t
 import android.content.Context
 import android.net.Uri
 import androidx.compose.runtime.getValue
@@ -42,29 +43,29 @@ class TranscribeController(
     val installedMb get() = (model.installedBytes / 1_000_000).toInt()
 
     fun start(uri: Uri, name: String) {
-        if (running) { toast("Une transcription est déjà en cours."); return }
-        if (!supported) { toast("La transcription demande un téléphone 64 bits."); return }
+        if (running) { toast(t("Une transcription est déjà en cours.")); return }
+        if (!supported) { toast(t("La transcription demande un téléphone 64 bits.")); return }
         running = true
         stopped = false
         done = null
         last = ""
-        step("Préparation…", -1)
+        step(t("Préparation…"), -1)
         TranscribeService.cancel = { stop() }
         TranscribeService.begin(context)
         val title = name.substringBeforeLast('.').ifBlank { "Son" }
         scope.launch {
             try {
                 val rows = withContext(Dispatchers.Default) {
-                    if (!model.ready) model.install(http, { p -> later(if (p < 100) "Installation : $p %" else "Préparation du modèle…", if (p < 100) p else -1) }) { stopped }
-                    later("Transcription de « $title »", -1)
-                    SpeechToText(context, model).run(uri, { p -> later("Transcription de « $title » : $p %", p) }) { stopped }
+                    if (!model.ready) model.install(http, { p -> later(if (p < 100) t("Installation : {0} %", p) else t("Préparation du modèle…"), if (p < 100) p else -1) }) { stopped }
+                    later(t("Transcription de « {0} »", title), -1)
+                    SpeechToText(context, model).run(uri, { p -> later(t("Transcription de « {0} » : {1} %", title, p), p) }) { stopped }
                 }
-                if (rows.isEmpty()) throw IOException("Aucune parole reconnue dans ce fichier.")
-                val path = save("$title - transcription.md", Transcript.document(title, name, rows)) ?: throw IOException("Votre dossier est introuvable : le texte n’a pas pu être écrit.")
+                if (rows.isEmpty()) throw IOException(t("Aucune parole reconnue dans ce fichier."))
+                val path = save("$title - transcription.md", Transcript.document(title, name, rows)) ?: throw IOException(t("Votre dossier est introuvable : le texte n’a pas pu être écrit."))
                 done = path
-                step("Transcription terminée.", -1)
+                step(t("Transcription terminée."), -1)
             } catch (_: InterruptedException) {
-                step("Transcription arrêtée. Rien n’a été enregistré.", -1)
+                step(t("Transcription arrêtée. Rien n’a été enregistré."), -1)
             } catch (e: IOException) {
                 step(e.message ?: "Transcription impossible.", -1)
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -72,7 +73,7 @@ class TranscribeController(
                 throw e
             } catch (e: Throwable) {        // moteur absent ou mémoire insuffisante
                 android.util.Log.w("transcription", e)
-                step("Le moteur de transcription s’est arrêté. Rien n’a été enregistré.", -1)
+                step(t("Le moteur de transcription s’est arrêté. Rien n’a été enregistré."), -1)
             } finally {
                 running = false
                 installed = model.ready
@@ -87,7 +88,7 @@ class TranscribeController(
 
     fun remove() {
         if (running) return
-        scope.launch { withContext(Dispatchers.IO) { model.remove() }; installed = false; toast("Modèle de transcription effacé.") }
+        scope.launch { withContext(Dispatchers.IO) { model.remove() }; installed = false; toast(t("Modèle de transcription effacé.")) }
     }
 
     private fun step(text: String, p: Int) { status = text; percent = p }

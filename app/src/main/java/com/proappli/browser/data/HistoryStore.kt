@@ -34,8 +34,7 @@ object AuthorContact {
     const val EMAIL = "info@netvincennes.fr"
     const val NPUB = "npub1jj9cn042kzz3gczm4k6j9awzl448xzprj6jnmyq9wawxzuyqz5rsh4rp34"
     const val PUBKEY = "948b89beaab08514605badb522f5c2fd6a73082396a53d9005775c6170801507"
-    const val NOTES = "ProAppli / Private Browser\nEspace Informatique de Vincennes\n" +
-        "26 rue de l'Église, 94300 Vincennes\nTél. : 01 43 28 67 78\nE-mail : info@netvincennes.fr"
+    const val NOTES = "ProAppli / Private Browser\nEspace Informatique de Vincennes\n26 rue de l'Église, 94300 Vincennes\nTél. : 01 43 28 67 78\nE-mail : info@netvincennes.fr"
 }
 
 /**

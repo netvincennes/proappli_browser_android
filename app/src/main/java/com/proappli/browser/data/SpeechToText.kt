@@ -102,16 +102,16 @@ class SpeechToText(private val context: Context, private val files: SpeechModel)
         val ex = MediaExtractor()
         var codec: MediaCodec? = null
         try {
-            try { ex.setDataSource(context, uri, null) } catch (_: Exception) { throw IOException("Ce fichier ne peut pas être lu par ce téléphone.") }
+            try { ex.setDataSource(context, uri, null) } catch (_: Exception) { throw IOException(t("Ce fichier ne peut pas être lu par ce téléphone.")) }
             val track = (0 until ex.trackCount).firstOrNull { ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
-                ?: throw IOException("Ce fichier n’a pas de son.")
+                ?: throw IOException(t("Ce fichier n’a pas de son."))
             ex.selectTrack(track)
             val format = ex.getTrackFormat(track)
             val length = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 0L
             val c = try {
                 MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!).also { codec = it; it.configure(format, null, null, 0); it.start() }
             } catch (_: Exception) {
-                throw IOException("Ce format de son n’est pas lu par ce téléphone.")
+                throw IOException(t("Ce format de son n’est pas lu par ce téléphone."))
             }
             var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)

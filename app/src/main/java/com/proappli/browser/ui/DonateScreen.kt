@@ -1,5 +1,6 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.t
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -39,16 +40,16 @@ fun SupportCard(controller: BrowserController) {
         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
     ) {
         Column(Modifier.padding(12.dp)) {
-            Text("Private Browser est gratuit et sans publicité.", fontWeight = FontWeight.Bold)
-            Text("S’il vous est utile, un petit don nous aide à continuer.", style = MaterialTheme.typography.bodyMedium)
+            Text(t("Private Browser est gratuit et sans publicité."), fontWeight = FontWeight.Bold)
+            Text(t("S’il vous est utile, un petit don nous aide à continuer."), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
             Button(
                 onClick = { controller.openInternal(controller.activeTabId, "pb://donate") },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Soutenir le projet") }
+            ) { Text(t("Soutenir le projet")) }
             FlowRow {
-                TextButton(onClick = { controller.postponeSupport(Support.LATER) }) { Text("Plus tard") }
-                TextButton(onClick = { controller.postponeSupport(Support.DONE) }) { Text("J’ai déjà donné") }
+                TextButton(onClick = { controller.postponeSupport(Support.LATER) }) { Text(t("Plus tard")) }
+                TextButton(onClick = { controller.postponeSupport(Support.DONE) }) { Text(t("J’ai déjà donné")) }
             }
         }
     }
@@ -59,36 +60,36 @@ fun SupportCard(controller: BrowserController) {
 fun DonateScreen(controller: BrowserController) {
     val open: (String) -> Unit = { controller.loadUrl(controller.activeTabId, it) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Text("Soutenir le projet", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(t("Soutenir le projet"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(
-            "Private Browser est gratuit et sans publicité. Votre soutien paie l’hébergement et le développement.",
+            t("Private Browser est gratuit et sans publicité. Votre soutien paie l’hébergement et le développement."),
             style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(Modifier.height(16.dp))
-        Text("Par carte, une fois", style = MaterialTheme.typography.titleMedium)
-        Button(onClick = { open(Support.CARD_URL) }, modifier = Modifier.fillMaxWidth()) { Text("Faire un don (montant libre)") }
+        Text(t("Par carte, une fois"), style = MaterialTheme.typography.titleMedium)
+        Button(onClick = { open(Support.CARD_URL) }, modifier = Modifier.fillMaxWidth()) { Text(t("Faire un don (montant libre)")) }
         Spacer(Modifier.height(16.dp))
-        Text("Par carte, chaque mois", style = MaterialTheme.typography.titleMedium)
+        Text(t("Par carte, chaque mois"), style = MaterialTheme.typography.titleMedium)
         FlowRow {
             Support.MONTHLY.forEach { (euros, url) ->
-                OutlinedButton(onClick = { open(url) }, modifier = Modifier.padding(end = 8.dp)) { Text("$euros € par mois") }
+                OutlinedButton(onClick = { open(url) }, modifier = Modifier.padding(end = 8.dp)) { Text(t("{0} € par mois", euros)) }
             }
         }
-        TextButton(onClick = { open(Support.PORTAL_URL) }) { Text("Gérer ou arrêter mon soutien") }
+        TextButton(onClick = { open(Support.PORTAL_URL) }) { Text(t("Gérer ou arrêter mon soutien")) }
         Text(
-            "Le paiement se fait sur la page sécurisée de Stripe : Private Browser n’enregistre pas votre carte.",
+            t("Le paiement se fait sur la page sécurisée de Stripe : Private Browser n’enregistre pas votre carte."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(16.dp))
-        Text("En bitcoin (Lightning)", style = MaterialTheme.typography.titleMedium)
+        Text(t("En bitcoin (Lightning)"), style = MaterialTheme.typography.titleMedium)
         Text(controller.settings.donation_lud16)
         FlowRow {
             OutlinedButton(
-                onClick = { controller.copyToClipboard("adresse Lightning", controller.settings.donation_lud16) },
+                onClick = { controller.copyToClipboard(t("adresse Lightning"), controller.settings.donation_lud16) },
                 modifier = Modifier.padding(end = 8.dp),
-            ) { Text("Copier l’adresse") }
-            OutlinedButton(onClick = { controller.openInternal(controller.activeTabId, "pb://zaps") }) { Text("Envoyer un zap") }
+            ) { Text(t("Copier l’adresse")) }
+            OutlinedButton(onClick = { controller.openInternal(controller.activeTabId, "pb://zaps") }) { Text(t("Envoyer un zap")) }
         }
         Spacer(Modifier.height(16.dp))
         CompanyBox(controller)

@@ -1,5 +1,6 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.t
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -65,17 +66,17 @@ fun BottomBar(
 ) {
     Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp, tonalElevation = 2.dp) {
         Row(Modifier.fillMaxWidth().navigationBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
-            BarButton("Retour", "Précédent", canBack, onBack) { Icon(Icons.Default.ArrowBack, null) }
-            BarButton("Accueil", "Accueil", true, onHome) { Icon(Icons.Default.Home, null) }
-            BarButton("Nouveau", "Nouvel onglet", true, onNewTab) { Icon(Icons.Default.Add, null) }
-            BarButton("Onglets", if (tabCount > 1) "Onglets, $tabCount ouverts" else "Onglets, 1 ouvert", true, onTabs) {
+            BarButton(t("Retour"), t("Précédent"), canBack, onBack) { Icon(Icons.Default.ArrowBack, null) }
+            BarButton(t("Accueil"), t("Accueil"), true, onHome) { Icon(Icons.Default.Home, null) }
+            BarButton(t("Nouveau"), t("Nouvel onglet"), true, onNewTab) { Icon(Icons.Default.Add, null) }
+            BarButton(t("Onglets"), if (tabCount > 1) "Onglets, $tabCount ouverts" else "Onglets, 1 ouvert", true, onTabs) {
                 Box(
                     Modifier.defaultMinSize(22.dp, 22.dp).border(2.dp, LocalContentColor.current, RoundedCornerShape(5.dp)).padding(horizontal = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) { Text(if (tabCount > 99) "99+" else "$tabCount", fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold) }
             }
             Box(Modifier.weight(1f)) {
-                Row { BarButton("Menu", "Menu", true, onMenu) { Icon(Icons.Default.MoreVert, null) } }
+                Row { BarButton(t("Menu"), t("Menu"), true, onMenu) { Icon(Icons.Default.MoreVert, null) } }
                 menu()
             }
         }
@@ -118,11 +119,11 @@ fun TabsSheet(tabs: List<TabState>, activeId: Long, onSelect: (Long) -> Unit, on
 fun TabsList(tabs: List<TabState>, activeId: Long, onSelect: (Long) -> Unit, onClose: (Long) -> Unit, onNew: (Boolean) -> Unit) {
     val state = rememberLazyListState(tabs.indexOfFirst { it.id == activeId }.coerceAtLeast(0))
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).navigationBarsPadding().padding(bottom = 12.dp)) {
-        Text("Onglets ouverts : ${tabs.size}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+        Text(t("Onglets ouverts : {0}", tabs.size), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
         LazyColumn(Modifier.weight(1f, fill = false), state, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(tabs, key = { it.id }) { tab ->
                 val current = tab.id == activeId
-                val title = tab.title.ifBlank { "Onglet" }
+                val title = tab.title.ifBlank { t("Onglet") }
                 Surface(
                     color = if (current) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                     shape = RoundedCornerShape(12.dp),
@@ -133,20 +134,20 @@ fun TabsList(tabs: List<TabState>, activeId: Long, onSelect: (Long) -> Unit, onC
                             Modifier.weight(1f).heightIn(min = 56.dp).clickable(role = Role.Tab) { onSelect(tab.id) }.semantics { selected = current }.padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (tab.isPrivate) Icon(Icons.Default.Lock, "Onglet privé", Modifier.padding(end = 8.dp).size(20.dp))
+                            if (tab.isPrivate) Icon(Icons.Default.Lock, t("Onglet privé"), Modifier.padding(end = 8.dp).size(20.dp))
                             Column {
                                 Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
-                                Text(if (tab.url == "pb://home") "Accueil" else tab.url.removePrefix("https://").removePrefix("www."), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                                Text(if (tab.url == "pb://home") t("Accueil") else tab.url.removePrefix("https://").removePrefix("www."), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                             }
                         }
-                        IconButton(onClick = { onClose(tab.id) }) { Icon(Icons.Default.Close, "Fermer l’onglet $title") }
+                        IconButton(onClick = { onClose(tab.id) }) { Icon(Icons.Default.Close, t("Fermer l’onglet {0}", title)) }
                     }
                 }
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.spacedBy(10.dp)) {
-            OutlinedButton({ onNew(false) }, Modifier.weight(1f).heightIn(min = 50.dp)) { Icon(Icons.Default.Add, null, Modifier.padding(end = 6.dp).size(18.dp)); Text("Nouvel onglet") }
-            OutlinedButton({ onNew(true) }, Modifier.weight(1f).heightIn(min = 50.dp)) { Icon(Icons.Default.Lock, null, Modifier.padding(end = 6.dp).size(18.dp)); Text("Onglet privé") }
+            OutlinedButton({ onNew(false) }, Modifier.weight(1f).heightIn(min = 50.dp)) { Icon(Icons.Default.Add, null, Modifier.padding(end = 6.dp).size(18.dp)); Text(t("Nouvel onglet")) }
+            OutlinedButton({ onNew(true) }, Modifier.weight(1f).heightIn(min = 50.dp)) { Icon(Icons.Default.Lock, null, Modifier.padding(end = 6.dp).size(18.dp)); Text(t("Onglet privé")) }
         }
     }
 }

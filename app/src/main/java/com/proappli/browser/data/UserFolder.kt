@@ -298,11 +298,11 @@ class UserFolder(val tree: FileTree) {
 
     fun newProject(name: String): String {
         val n = cleanName(name, "")
-        if (n.isEmpty()) throw IOException("Donnez un nom au projet.")
-        val there = tree.list("documents") ?: throw IOException("Votre dossier est introuvable.")
-        if (there.any { it.name.equals(n, true) }) throw IOException("« $n » existe déjà.")
+        if (n.isEmpty()) throw IOException(t("Donnez un nom au projet."))
+        val there = tree.list("documents") ?: throw IOException(t("Votre dossier est introuvable."))
+        if (there.any { it.name.equals(n, true) }) throw IOException(t("« {0} » existe déjà.", n))
         tree.mkdir("documents/$n")
-        tree.create("documents/$n", "projet.md", TEMPLATE.replace("{name}", n).toByteArray()) ?: throw IOException("Création impossible.")
+        tree.create("documents/$n", "projet.md", TEMPLATE.replace("{name}", n).toByteArray()) ?: throw IOException(t("Création impossible."))
         return "documents/$n"
     }
 

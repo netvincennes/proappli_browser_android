@@ -69,8 +69,6 @@ import com.proappli.browser.nostr.NostrIdentity
 
 @Composable
 fun AboutScreen(controller: BrowserController) {
-    val lang = aboutLang(controller.activeTab()?.url)
-    val fr = lang == "fr"
     val scroll = rememberScrollState()
     val toCredits = controller.activeTab()?.url.orEmpty().contains("credits=1")
     var creditsY by remember { mutableStateOf(-1) }
@@ -82,83 +80,42 @@ fun AboutScreen(controller: BrowserController) {
             .padding(16.dp)
     ) {
         Text(
-            if (fr) "À propos de Private Browser" else "About Private Browser",
+            t("À propos de Private Browser"),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
         )
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (fr) Button(onClick = {}) { Text("Français") } else OutlinedButton(onClick = {
-                controller.openInternal(controller.activeTabId, "pb://about?lang=fr")
-            }) { Text("Français") }
-            if (!fr) Button(onClick = {}) { Text("English") } else OutlinedButton(onClick = {
-                controller.openInternal(controller.activeTabId, "pb://about?lang=en")
-            }) { Text("English") }
-        }
-        Spacer(Modifier.height(12.dp))
-        if (fr) {
-            Text(
-                "ProAppli Private Browser — version Android ${controller.currentVersionName()}.\n\n" +
-                    "Navigateur web libre (GPL-3.0-or-later) orienté vie privée : pas de compte obligatoire " +
-                    "(mode anonyme possible), pas de télémétrie, données stockées localement dans le profil " +
-                    "de l'application.\n\n" +
-                    "Formats de fichiers, adresses pb://, identités Nostr (NIP-19/NIP-04/NIP-07), favoris " +
-                    "et réglages sont partagés avec les versions Linux et Windows. Moteur de rendu : " +
-                    "Android System WebView (Chromium), avec blocage des publicités et pisteurs.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Spacer(Modifier.height(12.dp))
-            Text("Nostr (NIP-07) et Zaps", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Les clés Nostr restent sur l'appareil, chiffrées par Android Keystore. Les sites demandent " +
-                    "votre accord pour connaître votre clé publique ou signer un événement ; en mode anonyme, " +
-                    "aucune clé n'est exposée. Les zaps Lightning passent par votre propre portefeuille.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Spacer(Modifier.height(12.dp))
-            Text("Vie privée : connexions réseau", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Aucune télémétrie. En dehors des sites visités, l'application contacte uniquement : la source " +
-                    "des listes de blocage (à la demande), les services Lightning (zaps), et proappli.com pour " +
-                    "vérifier les mises à jour (au plus une fois par jour, désactivable).",
-                style = MaterialTheme.typography.bodySmall,
-            )
-        } else {
-            Text(
-                "ProAppli Private Browser — Android version ${controller.currentVersionName()}.\n\n" +
-                    "Free, privacy-first web browser (GPL-3.0-or-later): no mandatory account (anonymous mode " +
-                    "available), no telemetry, data stored locally in the app profile.\n\n" +
-                    "File formats, pb:// pages, Nostr identities (NIP-19/NIP-04/NIP-07), bookmarks and settings " +
-                    "are shared with the Linux and Windows versions. Rendering engine: Android System WebView " +
-                    "(Chromium), with ad and tracker blocking.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Spacer(Modifier.height(12.dp))
-            Text("Nostr (NIP-07) and Zaps", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Nostr private keys stay on the device, encrypted with Android Keystore. Websites ask for your " +
-                    "permission before reading your public key or signing an event; in anonymous mode no key is " +
-                    "exposed. Lightning zaps are paid with your own wallet.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Spacer(Modifier.height(12.dp))
-            Text("Privacy: network connections", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "No telemetry. Besides the websites you visit, the app only contacts: blocklist sources (on " +
-                    "demand), Lightning services (zaps), and proappli.com to check for updates (at most once a " +
-                    "day, can be disabled).",
-                style = MaterialTheme.typography.bodySmall,
-            )
+            I18n.languages().forEach { (code, name) ->
+                if (code == I18n.current) Button(onClick = {}) { Text(name) }
+                else OutlinedButton(onClick = { controller.updateSettings(controller.settings.copy(language = code)) }) { Text(name) }
+            }
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            if (fr) "Licence : GPL-3.0-or-later (AGPL-3.0-or-later pour la partie serveur proappli.com)."
-            else "License: GPL-3.0-or-later (AGPL-3.0-or-later for the proappli.com server part).",
+            t("ProAppli Private Browser — version Android {0}.\n\nNavigateur web libre (GPL-3.0-or-later) orienté vie privée : pas de compte obligatoire (mode anonyme possible), pas de télémétrie, données stockées localement dans le profil de l'application.\n\nFormats de fichiers, adresses pb://, identités Nostr (NIP-19/NIP-04/NIP-07), favoris et réglages sont partagés avec les versions Linux et Windows. Moteur de rendu : Android System WebView (Chromium), avec blocage des publicités et pisteurs.", controller.currentVersionName()),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(t("Nostr (NIP-07) et Zaps"), style = MaterialTheme.typography.titleMedium)
+        Text(
+            t("Les clés Nostr restent sur l'appareil, chiffrées par Android Keystore. Les sites demandent votre accord pour connaître votre clé publique ou signer un événement ; en mode anonyme, aucune clé n'est exposée. Les zaps Lightning passent par votre propre portefeuille."),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(t("Vie privée : connexions réseau"), style = MaterialTheme.typography.titleMedium)
+        Text(
+            t("Aucune télémétrie. En dehors des sites visités, l'application contacte uniquement : la source des listes de blocage (à la demande), les services Lightning (zaps), et proappli.com pour vérifier les mises à jour (au plus une fois par jour, désactivable)."),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            t("Licence : GPL-3.0-or-later (AGPL-3.0-or-later pour la partie serveur proappli.com)."),
             style = MaterialTheme.typography.bodySmall,
         )
         Spacer(Modifier.height(12.dp))
         Button(onClick = { controller.openFeedback() }, modifier = Modifier.fillMaxWidth()) {
-            Text(if (fr) "Signaler un bug / une idée" else "Report a bug / share an idea")
+            Text(t("Signaler un bug / une idée"))
         }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(
@@ -167,21 +124,20 @@ fun AboutScreen(controller: BrowserController) {
         ) { Text("proappli.com") }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) {
-            Text(if (fr) "Retour à l'accueil" else "Back to home")
+            Text(t("Retour à l'accueil"))
         }
         Spacer(Modifier.height(20.dp))
-        CompanyBox(controller, fr)
+        CompanyBox(controller)
         Spacer(Modifier.height(20.dp))
         Column(Modifier.onGloballyPositioned { creditsY = it.positionInParent().y.toInt() }) {
-            Text(if (fr) "Crédits" else "Credits", style = MaterialTheme.typography.titleLarge)
+            Text(t("Crédits"), style = MaterialTheme.typography.titleLarge)
             Text(
-                if (fr) "Les sources et logiciels sur lesquels ce navigateur s'appuie. Merci à leurs auteurs."
-                else "The sources and software this browser relies on. Thank you to their authors.",
+                t("Les sources et logiciels sur lesquels ce navigateur s'appuie. Merci à leurs auteurs."),
                 style = MaterialTheme.typography.bodySmall,
             )
             listOf(
-                (if (fr) "Données et services en ligne" else "Online data and services") to Credits.SERVICES,
-                (if (fr) "Bibliothèques et logiciels" else "Libraries and software") to Credits.LIBRARIES,
+                (t("Données et services en ligne")) to Credits.SERVICES,
+                (t("Bibliothèques et logiciels")) to Credits.LIBRARIES,
             ).forEach { (title, items) ->
                 Spacer(Modifier.height(10.dp))
                 Text(title, style = MaterialTheme.typography.titleMedium)
@@ -193,7 +149,7 @@ fun AboutScreen(controller: BrowserController) {
                     ) {
                         Text(c.name, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            (if (fr) c.fr else c.en) + if (c.license.isNotEmpty()) " (${c.license})" else "",
+                            (if (I18n.current == "fr") c.fr else c.en) + if (c.license.isNotEmpty()) " (${c.license})" else "",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -204,23 +160,17 @@ fun AboutScreen(controller: BrowserController) {
     }
 }
 
-private fun aboutLang(url: String?): String {
-    val query = url?.substringAfter('?', "") ?: ""
-    val value = query.split('&').firstOrNull { it.startsWith("lang=") }?.substringAfter('=')?.lowercase()
-    return if (value == "en") "en" else "fr"
-}
-
 @Composable
 fun UnavailableScreen(controller: BrowserController, uri: String) {
     Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Text("Page interne non disponible", style = MaterialTheme.typography.headlineSmall)
+        Text(t("Page interne non disponible"), style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(8.dp))
         Text(
-            "L'adresse ${uri.ifBlank { "pb://…" }} n'existe pas encore dans la version Android de Private Browser.",
+            t("L'adresse {0} n'existe pas encore dans la version Android de Private Browser.", uri.ifBlank { "pb://…" }),
             style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(Modifier.height(16.dp))
-        Button(onClick = { controller.goHome() }) { Text("Retour à l'accueil") }
+        Button(onClick = { controller.goHome() }) { Text(t("Retour à l'accueil")) }
     }
 }
 
@@ -240,9 +190,9 @@ fun BookmarksScreen(controller: BrowserController) {
                 context.contentResolver.openOutputStream(uri)?.use {
                     it.write(controller.exportBookmarksJson().toByteArray(Charsets.UTF_8))
                 }
-                controller.toast("Favoris exportés")
+                controller.toast(t("Favoris exportés"))
             } catch (_: Exception) {
-                controller.toast("Export impossible")
+                controller.toast(t("Export impossible"))
             }
         }
     }
@@ -252,7 +202,7 @@ fun BookmarksScreen(controller: BrowserController) {
                 val text = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
                 controller.importBookmarksJson(text)
             } catch (_: Exception) {
-                controller.toast("Lecture du fichier impossible")
+                controller.toast(t("Lecture du fichier impossible"))
             }
         }
     }
@@ -263,21 +213,21 @@ fun BookmarksScreen(controller: BrowserController) {
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Text("Favoris", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(t("Favoris"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = { exportLauncher.launch("bookmarks.json") },
                 modifier = Modifier.weight(1f),
-            ) { Text("Exporter (JSON)") }
+            ) { Text(t("Exporter (JSON)")) }
             OutlinedButton(
                 onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "text/*")) },
                 modifier = Modifier.weight(1f),
-            ) { Text("Importer (JSON)") }
+            ) { Text(t("Importer (JSON)")) }
         }
         Spacer(Modifier.height(8.dp))
         if (controller.bookmarks.isEmpty()) {
-            Text("Aucun favori enregistré.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(t("Aucun favori enregistré."), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             controller.bookmarks.forEachIndexed { idx, b ->
                 Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
@@ -287,15 +237,15 @@ fun BookmarksScreen(controller: BrowserController) {
                         var eFolder by remember(b.url) { mutableStateOf(b.folder) }
                         OutlinedTextField(
                             value = eTitle, onValueChange = { eTitle = it },
-                            label = { Text("Titre") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                            label = { Text(t("Titre")) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
                         )
                         OutlinedTextField(
                             value = eUrl, onValueChange = { eUrl = it },
-                            label = { Text("Adresse") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                            label = { Text(t("Adresse")) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
                         )
                         OutlinedTextField(
                             value = eFolder, onValueChange = { eFolder = it },
-                            label = { Text("Dossier (facultatif)") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                            label = { Text(t("Dossier (facultatif)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
                         )
                         Row {
                             TextButton(onClick = {
@@ -303,8 +253,8 @@ fun BookmarksScreen(controller: BrowserController) {
                                     controller.updateBookmark(b.url, eTitle, eUrl, eFolder)
                                     editingUrl = null
                                 }
-                            }) { Text("Enregistrer") }
-                            TextButton(onClick = { editingUrl = null }) { Text("Annuler") }
+                            }) { Text(t("Enregistrer")) }
+                            TextButton(onClick = { editingUrl = null }) { Text(t("Annuler")) }
                         }
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -319,19 +269,19 @@ fun BookmarksScreen(controller: BrowserController) {
                                     Text("📁 ${b.folder}", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
                                 }
                             }
-                            TextButton(onClick = { editingUrl = b.url }) { Text("Modifier") }
+                            TextButton(onClick = { editingUrl = b.url }) { Text(t("Modifier")) }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(enabled = idx > 0, onClick = { controller.moveBookmark(b.url, -1) }) { Text("↑ Monter") }
+                            TextButton(enabled = idx > 0, onClick = { controller.moveBookmark(b.url, -1) }) { Text(t("↑ Monter")) }
                             TextButton(
                                 enabled = idx < controller.bookmarks.size - 1,
                                 onClick = { controller.moveBookmark(b.url, +1) },
-                            ) { Text("↓ Descendre") }
+                            ) { Text(t("↓ Descendre")) }
                             Spacer(Modifier.weight(1f))
                             TextButton(onClick = {
                                 controller.removeBookmark(b.url)
                                 if (editingUrl == b.url) editingUrl = null
-                            }) { Text("Retirer") }
+                            }) { Text(t("Retirer")) }
                         }
                     }
                 }
@@ -339,18 +289,18 @@ fun BookmarksScreen(controller: BrowserController) {
             }
         }
         Spacer(Modifier.height(16.dp))
-        Text("Ajouter un favori", style = MaterialTheme.typography.titleMedium)
+        Text(t("Ajouter un favori"), style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(
             value = title, onValueChange = { title = it },
-            label = { Text("Titre") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text(t("Titre")) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
         )
         OutlinedTextField(
             value = url, onValueChange = { url = it },
-            label = { Text("Adresse (https://…)") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text(t("Adresse (https://…)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
         )
         OutlinedTextField(
             value = folder, onValueChange = { folder = it },
-            label = { Text("Dossier (facultatif)") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text(t("Dossier (facultatif)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
         )
         Spacer(Modifier.height(4.dp))
         Button(onClick = {
@@ -358,9 +308,9 @@ fun BookmarksScreen(controller: BrowserController) {
                 controller.addBookmark(title, url, folder)
                 title = ""; url = ""; folder = ""
             }
-        }) { Text("Ajouter") }
+        }) { Text(t("Ajouter")) }
         Spacer(Modifier.height(16.dp))
-        OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) { Text("Retour à l'accueil") }
+        OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) { Text(t("Retour à l'accueil")) }
     }
 }
 
@@ -375,11 +325,11 @@ fun HistoryScreen(controller: BrowserController) {
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Text("Historique", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(t("Historique"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(4.dp))
         if (controller.historyItems.isEmpty()) {
             Text(
-                if (controller.historyLoading) "Chargement…" else "Historique vide. Les onglets privés n'y figurent jamais.",
+                if (controller.historyLoading) t("Chargement…") else t("Historique vide. Les onglets privés n'y figurent jamais."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
@@ -408,10 +358,10 @@ fun HistoryScreen(controller: BrowserController) {
         }
         Spacer(Modifier.height(16.dp))
         OutlinedButton(onClick = { controller.clearBrowsingData() }, modifier = Modifier.fillMaxWidth()) {
-            Text("Effacer l'historique et les données de navigation")
+            Text(t("Effacer l'historique et les données de navigation"))
         }
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) { Text("Retour à l'accueil") }
+        OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) { Text(t("Retour à l'accueil")) }
     }
 }
 
@@ -434,22 +384,22 @@ fun SettingsScreen(controller: BrowserController) {
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Text("Paramètres", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(t("Paramètres"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
 
-        Text("Protection", style = MaterialTheme.typography.titleMedium)
-        ProtectionOption(controller, "standard", "Standard", "Blocage des publicités et pisteurs, nettoyage des paramètres de suivi.")
-        ProtectionOption(controller, "strict", "Strict", "Comme Standard + passage forcé en HTTPS des adresses saisies ou suivies.")
-        ProtectionOption(controller, "off", "Désactivé", "Aucun blocage ni nettoyage d'URL.")
+        Text(t("Protection"), style = MaterialTheme.typography.titleMedium)
+        ProtectionOption(controller, "standard", "Standard", t("Blocage des publicités et pisteurs, nettoyage des paramètres de suivi."))
+        ProtectionOption(controller, "strict", "Strict", t("Comme Standard + passage forcé en HTTPS des adresses saisies ou suivies."))
+        ProtectionOption(controller, "off", t("Désactivé"), t("Aucun blocage ni nettoyage d'URL."))
         Spacer(Modifier.height(6.dp))
         SwitchRow(
-            "Bloquer publicités et traqueurs",
-            "Listes activées ci-dessous + vos listes noire et blanche.",
+            t("Bloquer publicités et traqueurs"),
+            t("Listes activées ci-dessous + vos listes noire et blanche."),
             s.adblock_enabled,
         ) { controller.updateSettings(s.copy(adblock_enabled = it)) }
         SwitchRow(
-            "Effacer les données à la fermeture",
-            "Cookies, cache et stockage local supprimés quand l'application se termine.",
+            t("Effacer les données à la fermeture"),
+            t("Cookies, cache et stockage local supprimés quand l'application se termine."),
             s.clean_on_exit,
         ) { controller.updateSettings(s.copy(clean_on_exit = it)) }
 
@@ -462,22 +412,22 @@ fun SettingsScreen(controller: BrowserController) {
         }
 
         Spacer(Modifier.height(12.dp))
-        Text("Thème", style = MaterialTheme.typography.titleMedium)
-        ThemeOption(controller, "auto", "Système (clair / sombre)", null)
+        Text(t("Thème"), style = MaterialTheme.typography.titleMedium)
+        ThemeOption(controller, "auto", t("Système (clair / sombre)"), null)
         themes.forEach { theme ->
             ThemeOption(controller, theme.id, theme.name, theme.accent)
         }
 
         Spacer(Modifier.height(12.dp))
-        Text("Boutons", style = MaterialTheme.typography.titleMedium)
+        Text(t("Boutons"), style = MaterialTheme.typography.titleMedium)
         SwitchRow(
-            "Barre en bas de l’écran",
-            "Retour, accueil, onglets et menu à portée du pouce. Désactivé : tout est en haut.",
+            t("Barre en bas de l’écran"),
+            t("Retour, accueil, onglets et menu à portée du pouce. Désactivé : tout est en haut."),
             s.bar_position != "top",
         ) { controller.updateSettings(s.copy(bar_position = if (it) "bottom" else "top")) }
 
         Spacer(Modifier.height(12.dp))
-        Text("Moteur de recherche", style = MaterialTheme.typography.titleMedium)
+        Text(t("Moteur de recherche"), style = MaterialTheme.typography.titleMedium)
         SEARCH_ENGINES.forEach { (name, url) ->
             Row(
                 Modifier
@@ -492,16 +442,16 @@ fun SettingsScreen(controller: BrowserController) {
         }
 
         Spacer(Modifier.height(12.dp))
-        Text("Intelligence artificielle", style = MaterialTheme.typography.titleMedium)
+        Text(t("Intelligence artificielle"), style = MaterialTheme.typography.titleMedium)
         Text(
-            "Pour analyser vos livres, avec votre compte OpenRouter ou votre propre serveur.",
+            t("Pour analyser vos livres, avec votre compte OpenRouter ou votre propre serveur."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        OutlinedButton(onClick = { controller.openInternal(controller.activeTabId, "pb://ai") }) { Text("Choisir l’IA") }
+        OutlinedButton(onClick = { controller.openInternal(controller.activeTabId, "pb://ai") }) { Text(t("Choisir l’IA")) }
 
         Spacer(Modifier.height(12.dp))
-        Text("Listes de blocage", style = MaterialTheme.typography.titleMedium)
+        Text(t("Listes de blocage"), style = MaterialTheme.typography.titleMedium)
         listInfos.forEach { info ->
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 3.dp),
@@ -510,14 +460,14 @@ fun SettingsScreen(controller: BrowserController) {
                 Column(Modifier.weight(1f)) {
                     Text(info.title)
                     Text(
-                        info.description,
+                        I18n.text(info.description),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     val details = buildString {
                         append("${info.count} domaines")
-                        if (info.updated != null) append(" · mis à jour le ${info.updated}")
-                        else if (info.builtin) append(" · intégrée")
+                        if (info.updated != null) append(t(" · mis à jour le {0}", info.updated))
+                        else if (info.builtin) append(t(" · intégrée"))
                     }
                     Text(details, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -531,31 +481,31 @@ fun SettingsScreen(controller: BrowserController) {
             enabled = !controller.blockListUpdating,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(if (controller.blockListUpdating) "Mise à jour des listes…" else "Mettre à jour les listes téléchargeables")
+            Text(if (controller.blockListUpdating) t("Mise à jour des listes…") else t("Mettre à jour les listes téléchargeables"))
         }
         Spacer(Modifier.height(8.dp))
         ListEditor(
-            "Liste blanche (autorisés)", s.whitelist,
+            t("Liste blanche (autorisés)"), s.whitelist,
             onAdd = { controller.addListEntry(it, toBlacklist = false) },
             onRemove = { controller.removeListEntry(it, fromBlacklist = false) },
         )
         ListEditor(
-            "Liste noire (bloqués)", s.blacklist,
+            t("Liste noire (bloqués)"), s.blacklist,
             onAdd = { controller.addListEntry(it, toBlacklist = true) },
             onRemove = { controller.removeListEntry(it, fromBlacklist = true) },
         )
 
         Spacer(Modifier.height(12.dp))
-        Text("Relais Nostr", style = MaterialTheme.typography.titleMedium)
+        Text(t("Relais Nostr"), style = MaterialTheme.typography.titleMedium)
         Text(
-            "Utilisés pour le fil public (pb://feed) et les messages privés (pb://dm). Gardez au moins un relais.",
+            t("Utilisés pour le fil public (pb://feed) et les messages privés (pb://dm). Gardez au moins un relais."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         controller.nostrRelays.forEach { url ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(url, modifier = Modifier.weight(1f), fontSize = 12.sp)
-                TextButton(onClick = { controller.removeNostrRelay(url) }) { Text("Retirer") }
+                TextButton(onClick = { controller.removeNostrRelay(url) }) { Text(t("Retirer")) }
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -569,19 +519,19 @@ fun SettingsScreen(controller: BrowserController) {
             Spacer(Modifier.width(6.dp))
             TextButton(onClick = {
                 if (controller.addNostrRelay(relayInput)) relayInput = ""
-            }) { Text("Ajouter") }
+            }) { Text(t("Ajouter")) }
         }
 
         Spacer(Modifier.height(12.dp))
-        Text("Réseau et mises à jour", style = MaterialTheme.typography.titleMedium)
+        Text(t("Réseau et mises à jour"), style = MaterialTheme.typography.titleMedium)
         OutlinedButton(onClick = { controller.openInternal(controller.activeTabId, "pb://dns") }, modifier = Modifier.fillMaxWidth()) {
-            Text("DNS sécurisé (DNS privé Android)")
+            Text(t("DNS sécurisé (DNS privé Android)"))
         }
         Spacer(Modifier.height(6.dp))
         listOf(
-            "ask" to "Mises à jour : me demander",
-            "on" to "Mises à jour : vérifier automatiquement (1 fois/jour)",
-            "off" to "Mises à jour : désactivé",
+            "ask" to t("Mises à jour : me demander"),
+            "on" to t("Mises à jour : vérifier automatiquement (1 fois/jour)"),
+            "off" to t("Mises à jour : désactivé"),
         ).forEach { (value, label) ->
             Row(
                 Modifier
@@ -599,38 +549,38 @@ fun SettingsScreen(controller: BrowserController) {
                 onClick = { controller.checkForUpdates(force = true, userInitiated = true) },
                 enabled = !controller.updateChecking,
                 modifier = Modifier.weight(1f),
-            ) { Text(if (controller.updateChecking) "Vérification…" else "Vérifier") }
+            ) { Text(if (controller.updateChecking) t("Vérification…") else t("Vérifier")) }
             OutlinedButton(
                 onClick = { controller.openInternal(controller.activeTabId, "pb://update") },
                 modifier = Modifier.weight(1f),
-            ) { Text("Page mises à jour") }
+            ) { Text(t("Page mises à jour")) }
         }
         controller.updateInfo?.let {
             Spacer(Modifier.height(4.dp))
-            Text("Mise à jour disponible : ${it.version}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            Text(t("Mise à jour disponible : {0}", it.version), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
 
         Spacer(Modifier.height(12.dp))
-        Text("Système et aide", style = MaterialTheme.typography.titleMedium)
+        Text(t("Système et aide"), style = MaterialTheme.typography.titleMedium)
         OutlinedButton(onClick = { controller.requestDefaultBrowser() }, modifier = Modifier.fillMaxWidth()) {
-            Text("Définir Private Browser comme navigateur par défaut")
+            Text(t("Définir Private Browser comme navigateur par défaut"))
         }
         Spacer(Modifier.height(6.dp))
         OutlinedButton(onClick = { controller.openFeedback() }, modifier = Modifier.fillMaxWidth()) {
-            Text("Signaler un bug / une idée (écrire à ProAppli)")
+            Text(t("Signaler un bug / une idée (écrire à ProAppli)"))
         }
         Spacer(Modifier.height(6.dp))
         OutlinedButton(onClick = { controller.clearBrowsingData() }, modifier = Modifier.fillMaxWidth()) {
-            Text("Effacer les données de navigation")
+            Text(t("Effacer les données de navigation"))
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            "Version ${controller.currentVersionName()} — paquet com.proappli.browser — GPL-3.0-or-later.",
+            t("Version {0} — paquet com.proappli.browser — GPL-3.0-or-later.", controller.currentVersionName()),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(16.dp))
-        OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) { Text("Retour à l'accueil") }
+        OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) { Text(t("Retour à l'accueil")) }
     }
 }
 
@@ -707,12 +657,12 @@ private fun ListEditor(
     var input by remember { mutableStateOf("") }
     Text(title, style = MaterialTheme.typography.labelLarge)
     if (entries.isEmpty()) {
-        Text("Vide", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(t("Vide"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     } else {
         entries.forEach { d ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(d, modifier = Modifier.weight(1f))
-                TextButton(onClick = { onRemove(d) }) { Text("Retirer") }
+                TextButton(onClick = { onRemove(d) }) { Text(t("Retirer")) }
             }
         }
     }
@@ -722,7 +672,7 @@ private fun ListEditor(
             onValueChange = { input = it },
             modifier = Modifier.weight(1f),
             singleLine = true,
-            placeholder = { Text("exemple.com") },
+            placeholder = { Text(t("exemple.com")) },
         )
         Spacer(Modifier.width(6.dp))
         TextButton(onClick = {
@@ -730,7 +680,7 @@ private fun ListEditor(
                 onAdd(input)
                 input = ""
             }
-        }) { Text("Ajouter") }
+        }) { Text(t("Ajouter")) }
     }
 }
 
@@ -754,10 +704,9 @@ fun NostrScreen(controller: BrowserController) {
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Text("Identité Nostr", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(t("Identité Nostr"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(
-            "Clé privée chiffrée par Android Keystore, jamais envoyée sur Internet. " +
-                "Les sites utilisent window.nostr (NIP-07) et vous demandent votre accord.",
+            t("Clé privée chiffrée par Android Keystore, jamais envoyée sur Internet. Les sites utilisent window.nostr (NIP-07) et vous demandent votre accord."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -765,33 +714,32 @@ fun NostrScreen(controller: BrowserController) {
         val active = controller.identities.firstOrNull { it.id == controller.activeIdentityId }
         if (active == null) {
             if (controller.identities.isEmpty()) {
-                Text("Aucune identité pour l'instant. Créez-en une ou importez votre clé.", style = MaterialTheme.typography.bodyMedium)
+                Text(t("Aucune identité pour l'instant. Créez-en une ou importez votre clé."), style = MaterialTheme.typography.bodyMedium)
             } else {
                 Text(
-                    "Mode anonyme : aucun profil Nostr utilisé. Les sites compatibles NIP-07 reçoivent un refus " +
-                        "sans demande et les jeux ProAppli ne reçoivent aucune clé.",
+                    t("Mode anonyme : aucun profil Nostr utilisé. Les sites compatibles NIP-07 reçoivent un refus sans demande et les jeux ProAppli ne reçoivent aucune clé."),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Choisissez un profil ci-dessous pour quitter le mode anonyme.",
+                    t("Choisissez un profil ci-dessous pour quitter le mode anonyme."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         } else {
-            Text("Identité active : ${active.label}", style = MaterialTheme.typography.titleMedium)
+            Text(t("Identité active : {0}", active.label), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
             Text("npub", style = MaterialTheme.typography.labelMedium)
             SelectionContainer { Text(active.npub, fontFamily = FontFamily.Monospace, fontSize = 12.sp) }
             Spacer(Modifier.height(4.dp))
-            Text("Clé publique (hex)", style = MaterialTheme.typography.labelMedium)
+            Text(t("Clé publique (hex)"), style = MaterialTheme.typography.labelMedium)
             SelectionContainer { Text(active.pubkeyHex, fontFamily = FontFamily.Monospace, fontSize = 11.sp) }
             Spacer(Modifier.height(4.dp))
             val canSign = controller.identityCanSign(active)
             Text(
-                if (canSign) "Clé privée disponible : signature NIP-07 possible."
-                else "Lecture seule : clé privée absente ou illisible (npub seul).",
+                if (canSign) t("Clé privée disponible : signature NIP-07 possible.")
+                else t("Lecture seule : clé privée absente ou illisible (npub seul)."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -800,26 +748,26 @@ fun NostrScreen(controller: BrowserController) {
                 OutlinedButton(
                     onClick = { controller.copyToClipboard("npub", active.npub) },
                     modifier = Modifier.weight(1f),
-                ) { Text("Copier npub") }
+                ) { Text(t("Copier npub")) }
                 OutlinedButton(
                     onClick = { qrNpub = active },
                     modifier = Modifier.weight(1f),
-                ) { Text("QR npub") }
+                ) { Text(t("QR npub")) }
             }
             Spacer(Modifier.height(6.dp))
             OutlinedButton(
                 onClick = {
                     val nsec = controller.exportNsec(active.id)
-                    if (nsec != null) reveal = active to nsec else controller.toast("Clé privée indisponible")
+                    if (nsec != null) reveal = active to nsec else controller.toast(t("Clé privée indisponible"))
                 },
                 enabled = canSign,
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Afficher / sauvegarder la clé privée (nsec)") }
+            ) { Text(t("Afficher / sauvegarder la clé privée (nsec)")) }
             Spacer(Modifier.height(6.dp))
             OutlinedButton(
                 onClick = { controller.setAnonymousProfile() },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Passer en mode anonyme (aucune clé)") }
+            ) { Text(t("Passer en mode anonyme (aucune clé)")) }
         }
         active?.let { ident ->
             Spacer(Modifier.height(12.dp))
@@ -829,10 +777,9 @@ fun NostrScreen(controller: BrowserController) {
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(Modifier.padding(12.dp)) {
-                    Text("Profil public Nostr (kind 0)", style = MaterialTheme.typography.titleMedium)
+                    Text(t("Profil public Nostr (kind 0)"), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Publié sur les relais de profils pour que les autres voient votre nom et votre adresse " +
-                            "Lightning (utile pour recevoir des zaps).",
+                        t("Publié sur les relais de profils pour que les autres voient votre nom et votre adresse Lightning (utile pour recevoir des zaps)."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -841,15 +788,15 @@ fun NostrScreen(controller: BrowserController) {
                     var pLud16 by remember(ident.id, ident.lud16) { mutableStateOf(ident.lud16) }
                     OutlinedTextField(
                         value = pName, onValueChange = { pName = it },
-                        label = { Text("Nom affiché") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        label = { Text(t("Nom affiché")) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
                     )
                     OutlinedTextField(
                         value = pAbout, onValueChange = { pAbout = it },
-                        label = { Text("Présentation (facultatif)") }, modifier = Modifier.fillMaxWidth(), maxLines = 3,
+                        label = { Text(t("Présentation (facultatif)")) }, modifier = Modifier.fillMaxWidth(), maxLines = 3,
                     )
                     OutlinedTextField(
                         value = pLud16, onValueChange = { pLud16 = it },
-                        label = { Text("Adresse Lightning lud16 (pour recevoir des zaps)") },
+                        label = { Text(t("Adresse Lightning lud16 (pour recevoir des zaps)")) },
                         modifier = Modifier.fillMaxWidth(), singleLine = true,
                     )
                     Spacer(Modifier.height(6.dp))
@@ -857,7 +804,7 @@ fun NostrScreen(controller: BrowserController) {
                         onClick = { controller.publishProfile(pName, pAbout, pLud16) },
                         enabled = !controller.profilePublishing && controller.identityCanSign(ident),
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text(if (controller.profilePublishing) "Publication…" else "Publier mon profil") }
+                    ) { Text(if (controller.profilePublishing) t("Publication…") else t("Publier mon profil")) }
                     controller.profileStatus?.let {
                         Spacer(Modifier.height(4.dp))
                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -866,7 +813,7 @@ fun NostrScreen(controller: BrowserController) {
             }
         }
         Spacer(Modifier.height(12.dp))
-        Text("Toutes les identités", style = MaterialTheme.typography.titleMedium)
+        Text(t("Toutes les identités"), style = MaterialTheme.typography.titleMedium)
         if (controller.identities.isEmpty()) {
             Text("—", color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
@@ -882,19 +829,19 @@ fun NostrScreen(controller: BrowserController) {
                         )
                     }
                     if (ident.id != controller.activeIdentityId) {
-                        TextButton(onClick = { controller.setActiveIdentity(ident.id) }) { Text("Activer") }
+                        TextButton(onClick = { controller.setActiveIdentity(ident.id) }) { Text(t("Activer")) }
                     }
-                    TextButton(onClick = { deleteTarget = ident }) { Text("Supprimer") }
+                    TextButton(onClick = { deleteTarget = ident }) { Text(t("Supprimer")) }
                 }
                 HorizontalDivider()
             }
         }
         Spacer(Modifier.height(12.dp))
-        Text("Créer une identité", style = MaterialTheme.typography.titleMedium)
+        Text(t("Créer une identité"), style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(
             value = newName,
             onValueChange = { newName = it },
-            label = { Text("Nom (ex. « Moi »)") },
+            label = { Text(t("Nom (ex. « Moi »)")) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )
@@ -902,9 +849,9 @@ fun NostrScreen(controller: BrowserController) {
         Button(onClick = {
             controller.createIdentity(newName)
             newName = ""
-        }, modifier = Modifier.fillMaxWidth()) { Text("Créer une nouvelle identité Nostr") }
+        }, modifier = Modifier.fillMaxWidth()) { Text(t("Créer une nouvelle identité Nostr")) }
         Spacer(Modifier.height(12.dp))
-        Text("Importer une clé", style = MaterialTheme.typography.titleMedium)
+        Text(t("Importer une clé"), style = MaterialTheme.typography.titleMedium)
         NostrImportControls(
             importValue = importValue,
             onImportValueChange = { importValue = it },
@@ -918,10 +865,10 @@ fun NostrScreen(controller: BrowserController) {
             },
         )
         Spacer(Modifier.height(16.dp))
-        Text("Autorisations NIP-07 (« Toujours »)", style = MaterialTheme.typography.titleMedium)
+        Text(t("Autorisations NIP-07 (« Toujours »)"), style = MaterialTheme.typography.titleMedium)
         if (allowedSites.isEmpty()) {
             Text(
-                "Aucun site autorisé automatiquement. Chaque demande réaffiche une confirmation.",
+                t("Aucun site autorisé automatiquement. Chaque demande réaffiche une confirmation."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -932,23 +879,22 @@ fun NostrScreen(controller: BrowserController) {
                     TextButton(onClick = {
                         controller.revokeNip07Site(site)
                         allowedSites = controller.nip07AllowedSites()
-                    }) { Text("Retirer") }
+                    }) { Text(t("Retirer")) }
                 }
             }
         }
         Spacer(Modifier.height(16.dp))
-        OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) { Text("Retour à l'accueil") }
+        OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) { Text(t("Retour à l'accueil")) }
     }
 
     reveal?.let { (ident, nsec) ->
         AlertDialog(
             onDismissRequest = { reveal = null },
-            title = { Text("Clé privée (nsec)") },
+            title = { Text(t("Clé privée (nsec)")) },
             text = {
                 Column {
                     Text(
-                        "À garder secrète. Copiez-la dans un gestionnaire de mots de passe, sur papier, " +
-                            "ou scannez ce QR depuis un autre appareil pour importer l'identité ${ident.label}.",
+                        t("À garder secrète. Copiez-la dans un gestionnaire de mots de passe, sur papier, ou scannez ce QR depuis un autre appareil pour importer l'identité {0}.", ident.label),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Spacer(Modifier.height(8.dp))
@@ -966,16 +912,16 @@ fun NostrScreen(controller: BrowserController) {
                 TextButton(onClick = {
                     controller.copyToClipboard("nsec", nsec)
                     reveal = null
-                }) { Text("Copier") }
+                }) { Text(t("Copier")) }
             },
-            dismissButton = { TextButton(onClick = { reveal = null }) { Text("Fermer") } },
+            dismissButton = { TextButton(onClick = { reveal = null }) { Text(t("Fermer")) } },
         )
     }
 
     qrNpub?.let { ident ->
         AlertDialog(
             onDismissRequest = { qrNpub = null },
-            title = { Text("QR npub") },
+            title = { Text(t("QR npub")) },
             text = {
                 Column {
                     QrImage(
@@ -986,7 +932,7 @@ fun NostrScreen(controller: BrowserController) {
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "QR de la clé publique (npub) : à scanner pour vous ajouter ou importer ce compte en lecture seule. Il ne donne pas accès à la clé privée.",
+                        t("QR de la clé publique (npub) : à scanner pour vous ajouter ou importer ce compte en lecture seule. Il ne donne pas accès à la clé privée."),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -995,26 +941,26 @@ fun NostrScreen(controller: BrowserController) {
                 TextButton(onClick = {
                     controller.copyToClipboard("npub", ident.npub)
                     qrNpub = null
-                }) { Text("Copier npub") }
+                }) { Text(t("Copier npub")) }
             },
-            dismissButton = { TextButton(onClick = { qrNpub = null }) { Text("Fermer") } },
+            dismissButton = { TextButton(onClick = { qrNpub = null }) { Text(t("Fermer")) } },
         )
     }
 
     deleteTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("Supprimer l'identité ?") },
+            title = { Text(t("Supprimer l'identité ?")) },
             text = {
-                Text("« ${target.label} » sera supprimée de cet appareil. Sans sauvegarde du nsec, l'identité est perdue.")
+                Text(t("« {0} » sera supprimée de cet appareil. Sans sauvegarde du nsec, l'identité est perdue.", target.label))
             },
             confirmButton = {
                 TextButton(onClick = {
                     controller.removeIdentity(target.id)
                     deleteTarget = null
-                }) { Text("Supprimer") }
+                }) { Text(t("Supprimer")) }
             },
-            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Annuler") } },
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text(t("Annuler")) } },
         )
     }
 }

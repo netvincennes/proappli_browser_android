@@ -1,5 +1,6 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -59,7 +60,7 @@ fun ProfileAvatar(
     size: Dp = 32.dp,
     modifier: Modifier = Modifier,
 ) {
-    val desc = if (identity == null) "Anonyme (aucune clé)" else "Profil ${identity.label}"
+    val desc = if (identity == null) t("Anonyme (aucune clé)") else "Profil ${identity.label}"
     if (identity == null) {
         Box(
             modifier = modifier
@@ -114,9 +115,9 @@ fun ProfileSheet(
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp)
         ) {
-            Text("Profil Nostr", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(t("Profil Nostr"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(
-                "Utilisé par les sites compatibles NIP-07 (window.nostr) et les jeux ProAppli.",
+                t("Utilisé par les sites compatibles NIP-07 (window.nostr) et les jeux ProAppli."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -152,7 +153,7 @@ fun ProfileSheet(
                     if (selected) {
                         Icon(
                             Icons.Default.Check,
-                            contentDescription = "Profil actif",
+                            contentDescription = t("Profil actif"),
                             tint = MaterialTheme.colorScheme.primary,
                         )
                     }
@@ -175,11 +176,11 @@ fun ProfileSheet(
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "Anonyme",
+                        t("Anonyme"),
                         fontWeight = if (anonymous) FontWeight.SemiBold else FontWeight.Normal,
                     )
                     Text(
-                        "Aucun profil, aucune clé exposée : les sites reçoivent un refus, les jeux sans clé.",
+                        t("Aucun profil, aucune clé exposée : les sites reçoivent un refus, les jeux sans clé."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -187,7 +188,7 @@ fun ProfileSheet(
                 if (anonymous) {
                     Icon(
                         Icons.Default.Check,
-                        contentDescription = "Mode anonyme actif",
+                        contentDescription = t("Mode anonyme actif"),
                         tint = MaterialTheme.colorScheme.primary,
                     )
                 }
@@ -196,7 +197,7 @@ fun ProfileSheet(
             if (controller.identities.isEmpty()) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Aucun compte pour l'instant. Créez-en un ou importez une clé (saisie ou QR code).",
+                    t("Aucun compte pour l'instant. Créez-en un ou importez une clé (saisie ou QR code)."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -211,8 +212,8 @@ fun ProfileSheet(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    if (controller.identities.isEmpty()) "Créer ou importer un compte (clé ou QR)"
-                    else "Gérer les identités / en créer une"
+                    if (controller.identities.isEmpty()) t("Créer ou importer un compte (clé ou QR)")
+                    else t("Gérer les identités / en créer une")
                 )
             }
         }

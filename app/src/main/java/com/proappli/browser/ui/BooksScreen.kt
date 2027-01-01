@@ -1,5 +1,7 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.I18n
+import com.proappli.browser.data.t
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -90,32 +92,32 @@ private fun BooksHome(controller: BrowserController, books: BooksController) {
     val gap = Arrangement.spacedBy(8.dp)
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Heading("Livres", large = true)
+        Heading(t("Livres"), large = true)
         Text(
             books.status,
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
         OutlinedTextField(
-            value = q, onValueChange = { q = it }, label = { Text("Titre ou auteur") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            value = q, onValueChange = { q = it }, label = { Text(t("Titre ou auteur")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { books.search(q, lang) }),
         )
         Spacer(Modifier.height(6.dp))
         FlowRow(horizontalArrangement = gap) {
-            Button(onClick = { books.search(q, lang) }, enabled = q.isNotBlank() && !books.searching) { Text("Chercher") }
+            Button(onClick = { books.search(q, lang) }, enabled = q.isNotBlank() && !books.searching) { Text(t("Chercher")) }
             OutlinedButton(onClick = { langOpen = true }) {
-                Text("Langue : ${BookSearch.LANGS[lang]?.first}")
+                Text(t("Langue : {0}", I18n.text(BookSearch.LANGS[lang]?.first ?: "")))
                 DropdownMenu(expanded = langOpen, onDismissRequest = { langOpen = false }) {
-                    BookSearch.LANGS.forEach { (k, v) -> DropdownMenuItem(text = { Text(v.first) }, onClick = { lang = k; langOpen = false }) }
+                    BookSearch.LANGS.forEach { (k, v) -> DropdownMenuItem(text = { Text(I18n.text(v.first)) }, onClick = { lang = k; langOpen = false }) }
                 }
             }
         }
-        Text("Livres libres et gratuits : Projet Gutenberg, Wikisource, Internet Archive.", style = MaterialTheme.typography.bodySmall)
+        Text(t("Livres libres et gratuits : Projet Gutenberg, Wikisource, Internet Archive."), style = MaterialTheme.typography.bodySmall)
 
         if (books.query.isNotEmpty() && !books.searching) {
             Spacer(Modifier.height(14.dp))
-            Heading("Résultats pour « ${books.query} »")
+            Heading(t("Résultats pour « {0} »", books.query))
             books.results.forEach { r ->
                 val mine = books.inLibrary(r)
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -123,89 +125,89 @@ private fun BooksHome(controller: BrowserController, books: BooksController) {
                     Text(listOf(r.author, r.source).filter { it.isNotEmpty() }.joinToString(" — "), style = MaterialTheme.typography.bodySmall)
                     FlowRow(horizontalArrangement = gap) {
                         when {
-                            mine != null && mine.file.isNotEmpty() -> Button(onClick = { books.open(mine) }, modifier = Modifier.named("Lire : ${r.title}")) { Text("Lire") }
-                            books.busyRef == r.ref -> Text("Téléchargement…", Modifier.padding(12.dp))
+                            mine != null && mine.file.isNotEmpty() -> Button(onClick = { books.open(mine) }, modifier = Modifier.named(t("Lire : {0}", r.title))) { Text(t("Lire")) }
+                            books.busyRef == r.ref -> Text(t("Téléchargement…"), Modifier.padding(12.dp))
                             r.direct -> Button(
-                                onClick = { books.download(r) }, enabled = books.busyRef.isEmpty(), modifier = Modifier.named("Télécharger et lire : ${r.title}"),
-                            ) { Text("Télécharger et lire") }
+                                onClick = { books.download(r) }, enabled = books.busyRef.isEmpty(), modifier = Modifier.named(t("Télécharger et lire : {0}", r.title)),
+                            ) { Text(t("Télécharger et lire")) }
                             r.epubUrl.isNotEmpty() -> OutlinedButton(
-                                onClick = { controller.newTab(url = r.epubUrl) }, modifier = Modifier.named("Télécharger l’EPUB dans un nouvel onglet : ${r.title}"),
-                            ) { Text("Télécharger l’EPUB") }
+                                onClick = { controller.newTab(url = r.epubUrl) }, modifier = Modifier.named(t("Télécharger l’EPUB dans un nouvel onglet : {0}", r.title)),
+                            ) { Text(t("Télécharger l’EPUB")) }
                         }
                         val fav = mine?.favorite == true
                         OutlinedButton(
-                            onClick = { books.toggleFavorite(r) }, modifier = Modifier.named((if (fav) "Retirer des favoris : " else "Ajouter aux favoris : ") + r.title),
-                        ) { Text(if (fav) "★ Favori" else "☆ Favori") }
-                        TextButton(onClick = { controller.newTab(url = r.page) }, modifier = Modifier.named("Voir la page dans un nouvel onglet : ${r.title}")) { Text("Voir la page") }
+                            onClick = { books.toggleFavorite(r) }, modifier = Modifier.named((if (fav) t("Retirer des favoris : ") else t("Ajouter aux favoris : ")) + r.title),
+                        ) { Text(if (fav) t("★ Favori") else "☆ Favori") }
+                        TextButton(onClick = { controller.newTab(url = r.page) }, modifier = Modifier.named(t("Voir la page dans un nouvel onglet : {0}", r.title))) { Text(t("Voir la page")) }
                     }
                 }
                 HorizontalDivider()
             }
             Spacer(Modifier.height(10.dp))
-            Heading("Acheter ou chercher ailleurs")
-            Text("Rien n’est envoyé à ces sites avant de toucher un bouton.", style = MaterialTheme.typography.bodySmall)
+            Heading(t("Acheter ou chercher ailleurs"))
+            Text(t("Rien n’est envoyé à ces sites avant de toucher un bouton."), style = MaterialTheme.typography.bodySmall)
             FlowRow(horizontalArrangement = gap) {
                 BookSearch.shops(books.query).forEach { (name, url) -> OutlinedButton(onClick = { controller.newTab(url = url) }) { Text(name) } }
             }
         }
 
         Spacer(Modifier.height(18.dp))
-        Heading("Mes livres")
+        Heading(t("Mes livres"))
         FlowRow(horizontalArrangement = gap) {
-            Button(onClick = { picker.launch(arrayOf("application/epub+zip", "text/plain", "application/octet-stream")) }) { Text("Ajouter un fichier") }
-            OutlinedButton(onClick = { onlyFav = !onlyFav }) { Text(if (onlyFav) "Voir tous les livres" else "Voir les favoris") }
+            Button(onClick = { picker.launch(arrayOf("application/epub+zip", "text/plain", "application/octet-stream")) }) { Text(t("Ajouter un fichier")) }
+            OutlinedButton(onClick = { onlyFav = !onlyFav }) { Text(if (onlyFav) t("Voir tous les livres") else t("Voir les favoris")) }
         }
         Text(
-            "Pour lire vos fichiers .epub ici : touchez le fichier dans une autre application, choisissez Private Browser, puis « Toujours » si vous le souhaitez.",
+            t("Pour lire vos fichiers .epub ici : touchez le fichier dans une autre application, choisissez Private Browser, puis « Toujours » si vous le souhaitez."),
             style = MaterialTheme.typography.bodySmall,
         )
         val shown = books.library.filter { !onlyFav || it.favorite }
-        if (shown.isEmpty()) Text("Aucun livre ici pour le moment.", Modifier.padding(vertical = 8.dp))
+        if (shown.isEmpty()) Text(t("Aucun livre ici pour le moment."), Modifier.padding(vertical = 8.dp))
         shown.forEach { b ->
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                 Text(b.title, fontWeight = FontWeight.Medium)
-                val info = listOf(b.author, b.source, if (b.chapter > 0) "partie ${b.chapter + 1} sur ${b.chapters}" else "").filter { it.isNotEmpty() }
+                val info = listOf(b.author, b.source, if (b.chapter > 0) t("partie {0} sur {1}", b.chapter + 1, b.chapters) else "").filter { it.isNotEmpty() }
                 if (info.isNotEmpty()) Text(info.joinToString(" — "), style = MaterialTheme.typography.bodySmall)
                 FlowRow(horizontalArrangement = gap) {
                     when {
-                        b.file.isNotEmpty() -> Button(onClick = { books.open(b) }, modifier = Modifier.named("Lire : ${b.title}")) { Text("Lire") }
+                        b.file.isNotEmpty() -> Button(onClick = { books.open(b) }, modifier = Modifier.named(t("Lire : {0}", b.title))) { Text(t("Lire")) }
                         books.canFetch(b) -> Button(
-                            onClick = { books.fetch(b) }, enabled = books.busyRef.isEmpty(), modifier = Modifier.named("Télécharger et lire : ${b.title}"),
-                        ) { Text("Télécharger et lire") }
+                            onClick = { books.fetch(b) }, enabled = books.busyRef.isEmpty(), modifier = Modifier.named(t("Télécharger et lire : {0}", b.title)),
+                        ) { Text(t("Télécharger et lire")) }
                         b.page.startsWith("https://") -> OutlinedButton(
-                            onClick = { controller.newTab(url = b.page) }, modifier = Modifier.named("Voir la page dans un nouvel onglet : ${b.title}"),
-                        ) { Text("Voir la page") }
+                            onClick = { controller.newTab(url = b.page) }, modifier = Modifier.named(t("Voir la page dans un nouvel onglet : {0}", b.title)),
+                        ) { Text(t("Voir la page")) }
                     }
                     if (b.file.isNotEmpty()) {
-                        OutlinedButton(onClick = { controller.analyseBook(b) }, modifier = Modifier.named("Analyser avec l’IA : ${b.title}")) { Text("Analyser avec l’IA") }
+                        OutlinedButton(onClick = { controller.analyseBook(b) }, modifier = Modifier.named(t("Analyser avec l’IA : {0}", b.title))) { Text(t("Analyser avec l’IA")) }
                     }
                     OutlinedButton(
-                        onClick = { books.toggleFavorite(b) }, modifier = Modifier.named((if (b.favorite) "Retirer des favoris : " else "Ajouter aux favoris : ") + b.title),
-                    ) { Text(if (b.favorite) "★ Favori" else "☆ Favori") }
-                    TextButton(onClick = { toDelete = b }, modifier = Modifier.named("Supprimer : ${b.title}")) { Text("Supprimer") }
+                        onClick = { books.toggleFavorite(b) }, modifier = Modifier.named((if (b.favorite) t("Retirer des favoris : ") else t("Ajouter aux favoris : ")) + b.title),
+                    ) { Text(if (b.favorite) t("★ Favori") else "☆ Favori") }
+                    TextButton(onClick = { toDelete = b }, modifier = Modifier.named(t("Supprimer : {0}", b.title))) { Text(t("Supprimer")) }
                 }
             }
             HorizontalDivider()
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            (if (books.folder != null) "Vos livres sont aussi dans votre dossier proappli. " else "Vos livres restent sur cet appareil. ") +
-                "Un fichier protégé par un verrou numérique (DRM) ne peut pas être lu ici.",
+            (if (books.folder != null) t("Vos livres sont aussi dans votre dossier proappli. ") else t("Vos livres restent sur cet appareil. ")) +
+                t("Un fichier protégé par un verrou numérique (DRM) ne peut pas être lu ici."),
             style = MaterialTheme.typography.bodySmall,
         )
         Text(
-            "Sans lien avec Sci-Hub, Library Genesis, Anna’s Archive, UbuWeb ou The Pirate Bay.",
+            t("Sans lien avec Sci-Hub, Library Genesis, Anna’s Archive, UbuWeb ou The Pirate Bay."),
             style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp),
         )
-        OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) { Text("Retour à l'accueil") }
+        OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) { Text(t("Retour à l'accueil")) }
     }
     toDelete?.let { b ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
-            title = { Text("Supprimer ce livre ?") },
-            text = { Text("« ${b.title} » sera retiré de vos livres et son fichier effacé" + (if (books.folder != null) ", aussi dans votre dossier proappli" else "") + ".") },
-            confirmButton = { TextButton(onClick = { books.remove(b); toDelete = null }) { Text("Supprimer") } },
-            dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Annuler") } },
+            title = { Text(t("Supprimer ce livre ?")) },
+            text = { Text(t("« {0} » sera retiré de vos livres et son fichier effacé", b.title) + (if (books.folder != null) t(", aussi dans votre dossier proappli") else "") + ".") },
+            confirmButton = { TextButton(onClick = { books.remove(b); toDelete = null }) { Text(t("Supprimer")) } },
+            dismissButton = { TextButton(onClick = { toDelete = null }) { Text(t("Annuler")) } },
         )
     }
 }
@@ -237,14 +239,14 @@ private fun BookReaderScreen(controller: BrowserController, books: BooksControll
         Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
             Text(item.title, maxLines = 2, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(onClick = { books.toggleSpeech(list.firstVisibleItemIndex) }) { Text(if (books.speaking) "Pause" else "Écouter") }
-                OutlinedButton(onClick = { toc = true }, modifier = Modifier.named("Sommaire, partie ${books.chapter + 1} sur ${content.chapters.size}")) {
-                    Text("Partie ${books.chapter + 1}/${content.chapters.size}")
+                Button(onClick = { books.toggleSpeech(list.firstVisibleItemIndex) }) { Text(if (books.speaking) t("Pause") else t("Écouter")) }
+                OutlinedButton(onClick = { toc = true }, modifier = Modifier.named(t("Sommaire, partie {0} sur {1}", books.chapter + 1, content.chapters.size))) {
+                    Text(t("Partie {0}/{1}", books.chapter + 1, content.chapters.size))
                 }
-                TextButton(onClick = { books.resize(-2) }, modifier = Modifier.named("Texte plus petit")) { Text("A−") }
-                TextButton(onClick = { books.resize(2) }, modifier = Modifier.named("Texte plus grand")) { Text("A+") }
-                OutlinedButton(onClick = { controller.analyseBook(item) }) { Text("Analyser avec l’IA") }
-                TextButton(onClick = { books.close() }) { Text(if (controller.ai.book != null) "Retour à l’IA" else "Mes livres") }
+                TextButton(onClick = { books.resize(-2) }, modifier = Modifier.named(t("Texte plus petit"))) { Text("A−") }
+                TextButton(onClick = { books.resize(2) }, modifier = Modifier.named(t("Texte plus grand"))) { Text("A+") }
+                OutlinedButton(onClick = { controller.analyseBook(item) }) { Text(t("Analyser avec l’IA")) }
+                TextButton(onClick = { books.close() }) { Text(if (controller.ai.book != null) t("Retour à l’IA") else t("Mes livres")) }
             }
         }
         HorizontalDivider()
@@ -265,8 +267,8 @@ private fun BookReaderScreen(controller: BrowserController, books: BooksControll
             }
             item {
                 FlowRow(Modifier.padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (books.chapter > 0) OutlinedButton(onClick = { books.showChapter(books.chapter - 1) }) { Text("Partie précédente") }
-                    if (books.chapter + 1 < content.chapters.size) Button(onClick = { books.showChapter(books.chapter + 1) }) { Text("Partie suivante") }
+                    if (books.chapter > 0) OutlinedButton(onClick = { books.showChapter(books.chapter - 1) }) { Text(t("Partie précédente")) }
+                    if (books.chapter + 1 < content.chapters.size) Button(onClick = { books.showChapter(books.chapter + 1) }) { Text(t("Partie suivante")) }
                 }
             }
         }
@@ -274,7 +276,7 @@ private fun BookReaderScreen(controller: BrowserController, books: BooksControll
     if (toc) {
         AlertDialog(
             onDismissRequest = { toc = false },
-            title = { Text("Sommaire") },
+            title = { Text(t("Sommaire")) },
             text = {
                 LazyColumn(state = rememberLazyListState(books.chapter)) {
                     itemsIndexed(content.chapters) { i, c ->
@@ -284,7 +286,7 @@ private fun BookReaderScreen(controller: BrowserController, books: BooksControll
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { toc = false }) { Text("Fermer") } },
+            confirmButton = { TextButton(onClick = { toc = false }) { Text(t("Fermer")) } },
         )
     }
 }

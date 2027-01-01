@@ -1,5 +1,6 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -117,12 +118,12 @@ fun BrowserMenu(controller: BrowserController, active: TabState?, expanded: Bool
             if (webMode) {
                 PageButtons(controller, active, close)
                 Spacer(Modifier.height(8.dp))
-                section("Cette page", MenuTiles.PAGE)
+                section(t("Cette page"), MenuTiles.PAGE)
             }
             section("Navigateur", MenuTiles.BROWSER)
-            section("Découvrir", HomeTiles.DISCOVER)
-            section("Communiquer", MenuTiles.TALK)
-            section("Réglages et aide", MenuTiles.HELP)
+            section(t("Découvrir"), HomeTiles.DISCOVER)
+            section(t("Communiquer"), MenuTiles.TALK)
+            section(t("Réglages et aide"), MenuTiles.HELP)
         }
     }
 }
@@ -133,21 +134,21 @@ private fun PageButtons(controller: BrowserController, active: TabState?, close:
     val saved = controller.isCurrentBookmarked()
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceAround, Alignment.CenterVertically) {
         IconButton(enabled = active?.canGoForward == true, onClick = { close(); controller.goForward() }) {
-            Icon(Icons.Default.ArrowForward, contentDescription = "Suivant")
+            Icon(Icons.Default.ArrowForward, contentDescription = t("Suivant"))
         }
         IconButton(onClick = { close(); controller.toggleBookmarkCurrent() }) {
             Icon(
                 if (saved) Icons.Default.Star else NavIcons.STAR,
-                contentDescription = if (saved) "Retirer des favoris" else "Ajouter aux favoris",
+                contentDescription = if (saved) t("Retirer des favoris") else t("Ajouter aux favoris"),
                 tint = if (saved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             )
         }
         IconButton(onClick = { close(); controller.shareCurrentPage() }) {
-            Icon(Icons.Default.Share, contentDescription = "Partager")
+            Icon(Icons.Default.Share, contentDescription = t("Partager"))
         }
         IconButton(onClick = { close(); controller.reloadOrStop() }) {
-            if (active?.isLoading == true) Icon(Icons.Default.Close, contentDescription = "Arrêter")
-            else Icon(Icons.Default.Refresh, contentDescription = "Recharger")
+            if (active?.isLoading == true) Icon(Icons.Default.Close, contentDescription = t("Arrêter"))
+            else Icon(Icons.Default.Refresh, contentDescription = t("Recharger"))
         }
     }
 }

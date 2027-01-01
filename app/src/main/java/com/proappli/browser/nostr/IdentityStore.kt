@@ -1,5 +1,6 @@
 package com.proappli.browser.nostr
 
+import com.proappli.browser.data.t
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -203,7 +204,7 @@ class IdentityStore(
         val id = newId()
         val ident = NostrIdentity(
             id = id,
-            name = name.trim().ifEmpty { "Identité" },
+            name = name.trim().ifEmpty { t("Identité") },
             npub = npub,
             nsecStored = "",
             nsecPlain = nsec,
@@ -223,7 +224,7 @@ class IdentityStore(
         var v = value.trim()
         if (v.lowercase().startsWith("nostr:")) v = v.substring(6).trim()
         v = v.filterNot { it.isWhitespace() }
-        require(v.isNotEmpty()) { "clé vide" }
+        require(v.isNotEmpty()) { t("clé vide") }
         val low = v.lowercase()
         val privHex: String?
         val pubHex: String
@@ -245,12 +246,12 @@ class IdentityStore(
                 pubHex = NostrCrypto.pubkeyHexFromPriv(privHex)
                 npub = Bech32.npubFromHex(pubHex)
             }
-            else -> throw IllegalArgumentException("Format non reconnu (nsec, npub ou clé hex attendu)")
+            else -> throw IllegalArgumentException(t("Format non reconnu (nsec, npub ou clé hex attendu)"))
         }
         val id = newId()
         val ident = NostrIdentity(
             id = id,
-            name = name.trim().ifEmpty { "Identité importée" },
+            name = name.trim().ifEmpty { t("Identité importée") },
             npub = npub,
             nsecStored = "",
             nsecPlain = privHex?.let { Bech32.nsecFromHex(it) },

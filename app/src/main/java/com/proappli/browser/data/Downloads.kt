@@ -29,18 +29,18 @@ class Downloads(private val context: Context, private val log: File) {
                 put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
-            val u = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: throw IOException("Le dossier Téléchargements est inaccessible.")
+            val u = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: throw IOException(t("Le dossier Téléchargements est inaccessible."))
             try {
                 cr.openOutputStream(u)!!.use { o -> f.inputStream().use { it.copyTo(o) } }
                 cr.update(u, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             } catch (e: Exception) {
                 cr.delete(u, null, null)
-                throw IOException("Écriture impossible : la mémoire du téléphone est peut-être pleine.")
+                throw IOException(t("Écriture impossible : la mémoire du téléphone est peut-être pleine."))
             }
             u
         } else {
             // Android 8 et 9 : dossier de l'application, comme les autres téléchargements.
-            val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: throw IOException("Mémoire du téléphone inaccessible.")
+            val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: throw IOException(t("Mémoire du téléphone inaccessible."))
             var to = File(dir, name)
             var n = 2
             while (to.exists()) to = File(dir, name.substringBeforeLast('.') + " (${n++})." + name.substringAfterLast('.'))

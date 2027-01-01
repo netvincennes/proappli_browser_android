@@ -1,5 +1,7 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.I18n
+import com.proappli.browser.data.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -85,24 +87,24 @@ fun HomeScreen(controller: BrowserController) {
 @Composable
 fun HomeContent(bookmarks: List<Bookmark>, open: (String) -> Unit, support: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Section("Découvrir")
+        Section(t("Découvrir"))
         TileGrid(HomeTiles.DISCOVER) { open(it.url) }
         Spacer(Modifier.height(16.dp))
-        Section("Communiquer")
+        Section(t("Communiquer"))
         TileGrid(HomeTiles.TALK) { open(it.url) }
         Spacer(Modifier.height(16.dp))
         support()
-        Section("Favoris")
+        Section(t("Favoris"))
         if (bookmarks.isEmpty()) {
             Text(
-                "Aucun favori. Sur un site : menu ⋮, puis l’étoile.",
+                t("Aucun favori. Sur un site : menu ⋮, puis l’étoile."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         bookmarks.take(HomeTiles.MAX_BOOKMARKS).forEach { BookmarkRow(it) { open(it.url) } }
         if (bookmarks.size > HomeTiles.MAX_BOOKMARKS) {
-            TextButton(onClick = { open("pb://bookmarks") }) { Text("Tous les favoris (${bookmarks.size})") }
+            TextButton(onClick = { open("pb://bookmarks") }) { Text(t("Tous les favoris ({0})", bookmarks.size)) }
         }
         Spacer(Modifier.height(24.dp))
     }
@@ -152,7 +154,7 @@ private fun Tile(tile: HomeTile, modifier: Modifier, maxLines: Int, onClick: () 
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            tile.label,
+            I18n.text(tile.label),
             style = MaterialTheme.typography.labelMedium.copy(hyphens = Hyphens.Auto),
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,

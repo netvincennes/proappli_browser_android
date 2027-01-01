@@ -1,5 +1,6 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.t
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -64,7 +65,7 @@ fun PasswordsScreen(controller: BrowserController) {
                 val text = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
                 controller.importPasswordsCsv(text)
             } catch (_: Exception) {
-                controller.toast("Lecture du fichier impossible")
+                controller.toast(t("Lecture du fichier impossible"))
             }
         }
     }
@@ -73,9 +74,9 @@ fun PasswordsScreen(controller: BrowserController) {
             try {
                 val text = controller.exportPasswordsCsv(exportFormat)
                 context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
-                controller.toast("Export terminé (fichier en clair : à supprimer après usage)")
+                controller.toast(t("Export terminé (fichier en clair : à supprimer après usage)"))
             } catch (_: Exception) {
-                controller.toast("Export impossible")
+                controller.toast(t("Export impossible"))
             }
         }
     }
@@ -94,10 +95,9 @@ fun PasswordsScreen(controller: BrowserController) {
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Text("Mots de passe", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(t("Mots de passe"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(
-            "${all.size} identifiant(s). Chiffrés sur cet appareil (AES-256-GCM, clé Android Keystore), " +
-                "jamais envoyés sur Internet. Même format de coffre que le bureau.",
+            t("{0} identifiant(s). Chiffrés sur cet appareil (AES-256-GCM, clé Android Keystore), jamais envoyés sur Internet. Même format de coffre que le bureau.", all.size),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -109,9 +109,9 @@ fun PasswordsScreen(controller: BrowserController) {
         ) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Remplir et proposer d'enregistrer", fontWeight = FontWeight.Medium)
+                    Text(t("Remplir et proposer d'enregistrer"), fontWeight = FontWeight.Medium)
                     Text(
-                        "Sur les sites https:// uniquement. Les mots de passe ne sont jamais remplis sur http:// (sauf localhost).",
+                        t("Sur les sites https:// uniquement. Les mots de passe ne sont jamais remplis sur http:// (sauf localhost)."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -121,21 +121,21 @@ fun PasswordsScreen(controller: BrowserController) {
         }
         controller.passwordError?.let {
             Spacer(Modifier.height(6.dp))
-            Text("Coffre : $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            Text(t("Coffre : {0}", it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
         Spacer(Modifier.height(10.dp))
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text("Rechercher un site ou un identifiant") },
+            placeholder = { Text(t("Rechercher un site ou un identifiant")) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )
         Spacer(Modifier.height(10.dp))
         if (rows.isEmpty()) {
             Text(
-                if (all.isEmpty()) "Aucun mot de passe enregistré. Importez un CSV ou connectez-vous à un site : Private Browser proposera de l'enregistrer."
-                else "Aucun résultat.",
+                if (all.isEmpty()) t("Aucun mot de passe enregistré. Importez un CSV ou connectez-vous à un site : Private Browser proposera de l'enregistrer.")
+                else t("Aucun résultat."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -149,7 +149,7 @@ fun PasswordsScreen(controller: BrowserController) {
                     Column(Modifier.padding(10.dp)) {
                         Text(login.host, fontWeight = FontWeight.Medium)
                         Text(
-                            login.username.ifBlank { "(sans identifiant)" },
+                            login.username.ifBlank { t("(sans identifiant)") },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -163,10 +163,10 @@ fun PasswordsScreen(controller: BrowserController) {
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             TextButton(onClick = { shownGuid = if (shownGuid == login.guid) null else login.guid }) {
-                                Text(if (shownGuid == login.guid) "Masquer" else "Afficher")
+                                Text(if (shownGuid == login.guid) t("Masquer") else t("Afficher"))
                             }
-                            TextButton(onClick = { controller.copyPasswordUsername(login.guid) }) { Text("Copier id") }
-                            TextButton(onClick = { controller.copyPasswordValue(login.guid) }) { Text("Copier mdp") }
+                            TextButton(onClick = { controller.copyPasswordUsername(login.guid) }) { Text(t("Copier id")) }
+                            TextButton(onClick = { controller.copyPasswordValue(login.guid) }) { Text(t("Copier mdp")) }
                             TextButton(onClick = { qrLogin = login }) { Text("QR") }
                             TextButton(onClick = { controller.deletePassword(login.guid) }) { Text("✕") }
                         }
@@ -183,20 +183,20 @@ fun PasswordsScreen(controller: BrowserController) {
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(12.dp)) {
-                Text("Ajouter un identifiant", style = MaterialTheme.typography.titleMedium)
+                Text(t("Ajouter un identifiant"), style = MaterialTheme.typography.titleMedium)
                 OutlinedTextField(
                     value = addUrl, onValueChange = { addUrl = it },
-                    label = { Text("Adresse du site (https://…)") },
+                    label = { Text(t("Adresse du site (https://…)")) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
                 )
                 OutlinedTextField(
                     value = addUser, onValueChange = { addUser = it },
-                    label = { Text("Identifiant") },
+                    label = { Text(t("Identifiant")) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
                 )
                 OutlinedTextField(
                     value = addPass, onValueChange = { addPass = it },
-                    label = { Text("Mot de passe") },
+                    label = { Text(t("Mot de passe")) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
                 )
                 Spacer(Modifier.height(6.dp))
@@ -208,15 +208,14 @@ fun PasswordsScreen(controller: BrowserController) {
                     },
                     enabled = addUrl.isNotBlank() && addPass.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Enregistrer") }
+                ) { Text(t("Enregistrer")) }
             }
         }
 
         Spacer(Modifier.height(12.dp))
-        Text("Importer / exporter (CSV)", style = MaterialTheme.typography.titleMedium)
+        Text(t("Importer / exporter (CSV)"), style = MaterialTheme.typography.titleMedium)
         Text(
-            "Firefox, Chrome, Edge, Brave, Bitwarden ou KeePassXC. Un identifiant déjà présent (même site, même nom) est mis à jour. " +
-                "Le fichier exporté contient les mots de passe EN CLAIR : gardez-le en lieu sûr et supprimez-le après usage.",
+            t("Firefox, Chrome, Edge, Brave, Bitwarden ou KeePassXC. Un identifiant déjà présent (même site, même nom) est mis à jour. Le fichier exporté contient les mots de passe EN CLAIR : gardez-le en lieu sûr et supprimez-le après usage."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -224,29 +223,29 @@ fun PasswordsScreen(controller: BrowserController) {
         Button(
             onClick = { importLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "*/*")) },
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Importer un fichier CSV…") }
+        ) { Text(t("Importer un fichier CSV…")) }
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = { exportFormat = "firefox"; exportLauncher.launch("passwords-firefox.csv") },
                 enabled = all.isNotEmpty(),
                 modifier = Modifier.weight(1f),
-            ) { Text("Exporter Firefox") }
+            ) { Text(t("Exporter Firefox")) }
             OutlinedButton(
                 onClick = { exportFormat = "chrome"; exportLauncher.launch("passwords-chrome.csv") },
                 enabled = all.isNotEmpty(),
                 modifier = Modifier.weight(1f),
-            ) { Text("Exporter Chrome") }
+            ) { Text(t("Exporter Chrome")) }
         }
 
         val never = controller.neverSavedOrigins()
         if (never.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
-            Text("Sites jamais enregistrés", style = MaterialTheme.typography.titleMedium)
+            Text(t("Sites jamais enregistrés"), style = MaterialTheme.typography.titleMedium)
             never.forEach { origin ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(origin, modifier = Modifier.weight(1f), fontSize = 12.sp)
-                    TextButton(onClick = { controller.removeNeverSaved(origin) }) { Text("Retirer") }
+                    TextButton(onClick = { controller.removeNeverSaved(origin) }) { Text(t("Retirer")) }
                 }
             }
         }
@@ -254,46 +253,46 @@ fun PasswordsScreen(controller: BrowserController) {
         Spacer(Modifier.height(12.dp))
         if (all.isNotEmpty()) {
             OutlinedButton(onClick = { confirmDeleteAll = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("Supprimer tous les mots de passe")
+                Text(t("Supprimer tous les mots de passe"))
             }
             Spacer(Modifier.height(8.dp))
         }
         OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) {
-            Text("Retour à l'accueil")
+            Text(t("Retour à l'accueil"))
         }
     }
 
     qrLogin?.let { login ->
         AlertDialog(
             onDismissRequest = { qrLogin = null },
-            title = { Text("QR mot de passe — ${login.host}") },
+            title = { Text(t("QR mot de passe — {0}", login.host)) },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     QrImage(login.password, modifier = Modifier.size(240.dp))
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Le code contient le mot de passe EN CLAIR : ne le montrez à personne. Scannez-le avec votre téléphone, puis collez le texte dans KeePassDX ou une autre application.",
+                        t("Le code contient le mot de passe EN CLAIR : ne le montrez à personne. Scannez-le avec votre téléphone, puis collez le texte dans KeePassDX ou une autre application."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             },
-            confirmButton = { TextButton(onClick = { qrLogin = null }) { Text("Fermer") } },
+            confirmButton = { TextButton(onClick = { qrLogin = null }) { Text(t("Fermer")) } },
         )
     }
 
     if (confirmDeleteAll) {
         AlertDialog(
             onDismissRequest = { confirmDeleteAll = false },
-            title = { Text("Supprimer TOUS les mots de passe ?") },
-            text = { Text("${all.size} identifiant(s) seront supprimés définitivement. Exportez-les avant si besoin.") },
+            title = { Text(t("Supprimer TOUS les mots de passe ?")) },
+            text = { Text(t("{0} identifiant(s) seront supprimés définitivement. Exportez-les avant si besoin.", all.size)) },
             confirmButton = {
                 TextButton(onClick = {
                     controller.deleteAllPasswords()
                     confirmDeleteAll = false
-                }) { Text("Supprimer") }
+                }) { Text(t("Supprimer")) }
             },
-            dismissButton = { TextButton(onClick = { confirmDeleteAll = false }) { Text("Annuler") } },
+            dismissButton = { TextButton(onClick = { confirmDeleteAll = false }) { Text(t("Annuler")) } },
         )
     }
 }

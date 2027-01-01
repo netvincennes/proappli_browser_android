@@ -1,5 +1,6 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.t
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,9 +47,9 @@ fun NewsScreen(controller: BrowserController) {
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Text("Actualités", style = MaterialTheme.typography.headlineSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        Text(t("Actualités"), style = MaterialTheme.typography.headlineSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         Text(
-            "Flux RSS/Atom choisis par vous (feeds.json compatible bureau). Rien n'est chargé sans ouvrir la page ou Actualiser.",
+            t("Flux RSS/Atom choisis par vous (feeds.json compatible bureau). Rien n'est chargé sans ouvrir la page ou Actualiser."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -60,21 +61,21 @@ fun NewsScreen(controller: BrowserController) {
                 onClick = { controller.refreshNews() },
                 enabled = !controller.newsLoading,
                 modifier = Modifier.weight(1f),
-            ) { Text(if (controller.newsLoading) "Chargement…" else "Actualiser") }
+            ) { Text(if (controller.newsLoading) t("Chargement…") else t("Actualiser")) }
             OutlinedButton(
                 onClick = { controller.openInternal(controller.activeTabId, "pb://settings") },
                 modifier = Modifier.weight(1f),
-            ) { Text("Réglages") }
+            ) { Text(t("Réglages")) }
         }
         controller.newsStatus?.let {
             Spacer(Modifier.height(4.dp))
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(12.dp))
-        Text("Articles", style = MaterialTheme.typography.titleMedium)
+        Text(t("Articles"), style = MaterialTheme.typography.titleMedium)
         if (controller.newsArticles.isEmpty()) {
             Text(
-                if (controller.newsLoading) "Chargement des articles…" else "Aucun article pour l'instant.",
+                if (controller.newsLoading) t("Chargement des articles…") else t("Aucun article pour l'instant."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -94,24 +95,24 @@ fun NewsScreen(controller: BrowserController) {
         }
 
         Spacer(Modifier.height(16.dp))
-        Text("Mes flux (${controller.newsFeeds.size})", style = MaterialTheme.typography.titleMedium)
+        Text(t("Mes flux ({0})", controller.newsFeeds.size), style = MaterialTheme.typography.titleMedium)
         controller.newsFeeds.forEach { f ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(f.name, fontSize = 13.sp)
                     Text(f.url, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
-                TextButton(onClick = { controller.removeNewsFeed(f.url) }) { Text("Retirer") }
+                TextButton(onClick = { controller.removeNewsFeed(f.url) }) { Text(t("Retirer")) }
             }
             HorizontalDivider()
         }
 
         Spacer(Modifier.height(12.dp))
-        Text("Ajouter un flux du catalogue", style = MaterialTheme.typography.titleMedium)
+        Text(t("Ajouter un flux du catalogue"), style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(
             value = catalogQuery,
             onValueChange = { catalogQuery = it },
-            placeholder = { Text("Rechercher (Le Monde, Korben, BBC…)") },
+            placeholder = { Text(t("Rechercher (Le Monde, Korben, BBC…)")) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )
@@ -120,7 +121,7 @@ fun NewsScreen(controller: BrowserController) {
             it.name.lowercase().contains(q) || it.url.lowercase().contains(q) || it.category.lowercase().contains(q)
         }.take(20)
         if (q.isNotEmpty() && filtered.isEmpty()) {
-            Text("Aucun flux du catalogue ne correspond.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(t("Aucun flux du catalogue ne correspond."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         filtered.forEach { f ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -128,30 +129,30 @@ fun NewsScreen(controller: BrowserController) {
                     Text(f.name, fontSize = 13.sp)
                     Text(f.category, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = { controller.addNewsFeed(f.name, f.url) }) { Text("Ajouter") }
+                TextButton(onClick = { controller.addNewsFeed(f.name, f.url) }) { Text(t("Ajouter")) }
             }
             HorizontalDivider()
         }
 
         Spacer(Modifier.height(12.dp))
-        Text("Ajouter un flux personnalisé", style = MaterialTheme.typography.titleMedium)
+        Text(t("Ajouter un flux personnalisé"), style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(
             value = customName, onValueChange = { customName = it },
-            label = { Text("Nom (facultatif)") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text(t("Nom (facultatif)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
         )
         OutlinedTextField(
             value = customUrl, onValueChange = { customUrl = it },
-            label = { Text("URL du flux RSS/Atom (https://…)") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text(t("URL du flux RSS/Atom (https://…)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
         )
         Spacer(Modifier.height(6.dp))
         Button(
             onClick = { if (controller.addNewsFeed(customName, customUrl)) { customName = ""; customUrl = "" } },
             enabled = customUrl.isNotBlank(),
-        ) { Text("Ajouter le flux") }
+        ) { Text(t("Ajouter le flux")) }
 
         Spacer(Modifier.height(16.dp))
         OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) {
-            Text("Retour à l'accueil")
+            Text(t("Retour à l'accueil"))
         }
     }
 }

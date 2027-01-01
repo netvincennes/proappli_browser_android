@@ -137,7 +137,7 @@ class NostrRelayClient {
                     }
 
                     override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                        reasonRef.set(t.message ?: "erreur réseau")
+                        reasonRef.set(t.message ?: t("erreur réseau"))
                         done.countDown()
                     }
 
@@ -154,7 +154,7 @@ class NostrRelayClient {
         } catch (_: InterruptedException) {
         }
         runCatching { ws.cancel() }
-        val reason = if (!okRef.get() && reasonRef.get().isEmpty()) "pas de réponse OK" else reasonRef.get()
+        val reason = if (!okRef.get() && reasonRef.get().isEmpty()) t("pas de réponse OK") else reasonRef.get()
         return PublishResult(url, okRef.get(), reason)
     }
 }

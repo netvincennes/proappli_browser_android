@@ -1,5 +1,6 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,9 +53,9 @@ fun ContactsScreen(controller: BrowserController) {
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Text("Contacts", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(t("Contacts"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(
-            "Votre carnet reste sur ce téléphone.",
+            t("Votre carnet reste sur ce téléphone."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -65,11 +66,11 @@ fun ContactsScreen(controller: BrowserController) {
         }
         MyAddresses(controller)
         Spacer(Modifier.height(16.dp))
-        Text("Mes contacts", style = MaterialTheme.typography.titleMedium)
+        Text(t("Mes contacts"), style = MaterialTheme.typography.titleMedium)
 
         if (controller.contacts.isEmpty()) {
             Text(
-                "Aucun contact. Demandez son adresse à la personne, puis collez-la ou scannez son QR code ci-dessous.",
+                t("Aucun contact. Demandez son adresse à la personne, puis collez-la ou scannez son QR code ci-dessous."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -110,16 +111,16 @@ fun ContactsScreen(controller: BrowserController) {
                                 onClick = { controller.openDmWith(contact.pubkey) },
                                 enabled = controller.activeIdentityOrNull() != null,
                                 modifier = Modifier.weight(1f),
-                            ) { Text("Écrire") }
+                            ) { Text(t("Écrire")) }
                             OutlinedButton(
                                 onClick = { shown = if (shown == contact.pubkey) null else contact.pubkey },
                                 enabled = npub.isNotBlank(),
                                 modifier = Modifier.weight(1f),
-                            ) { Text("Adresse") }
+                            ) { Text(t("Adresse")) }
                             OutlinedButton(
                                 onClick = { controller.deleteContact(contact.pubkey) },
                                 modifier = Modifier.weight(1f),
-                            ) { Text("Suppr.") }
+                            ) { Text(t("Suppr.")) }
                         }
                         if (shown == contact.pubkey) AddressCard(controller, npub, mine = false)
                     }
@@ -132,14 +133,13 @@ fun ContactsScreen(controller: BrowserController) {
         if (value.isEmpty()) AddContact(controller, name, { name = it }, value, { value = it }, notes, { notes = it })
         Spacer(Modifier.height(8.dp))
         Text(
-            "Pour démarrer une conversation : bouton « Écrire » sur un contact, ou page Messages privés. " +
-                "Les messages privés nécessitent un profil Nostr actif (pas le mode anonyme).",
+            t("Pour démarrer une conversation : bouton « Écrire » sur un contact, ou page Messages privés. Les messages privés nécessitent un profil Nostr actif (pas le mode anonyme)."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(16.dp))
         OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) {
-            Text("Retour à l'accueil")
+            Text(t("Retour à l'accueil"))
         }
     }
 }
@@ -157,11 +157,11 @@ private fun AddContact(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(12.dp)) {
-            Text("Ajouter un contact", style = MaterialTheme.typography.titleMedium)
-            Text("Copiez le message reçu en entier puis touchez Coller, ou scannez le QR code de la personne.", style = MaterialTheme.typography.bodySmall)
+            Text(t("Ajouter un contact"), style = MaterialTheme.typography.titleMedium)
+            Text(t("Copiez le message reçu en entier puis touchez Coller, ou scannez le QR code de la personne."), style = MaterialTheme.typography.bodySmall)
             AddressField(controller, value, onValue)
-            OutlinedTextField(name, onName, label = { Text("Nom (ex. David)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            OutlinedTextField(notes, onNotes, label = { Text("Note (facultatif)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(name, onName, label = { Text(t("Nom (ex. David)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(notes, onNotes, label = { Text(t("Note (facultatif)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Spacer(Modifier.height(6.dp))
             Button(
                 onClick = {
@@ -171,7 +171,7 @@ private fun AddContact(
                 },
                 enabled = value.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Ajouter le contact") }
+            ) { Text(t("Ajouter le contact")) }
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.t
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -66,16 +67,16 @@ fun NewsSearchPanel(controller: BrowserController) {
         OutlinedTextField(
             value = words,
             onValueChange = { words = it.take(200) },
-            label = { Text("Rechercher dans mes actualités") },
+            label = { Text(t("Rechercher dans mes actualités")) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { go() }),
             modifier = Modifier.fillMaxWidth(),
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = go, enabled = words.isNotBlank()) { Text("Rechercher") }
+            Button(onClick = go, enabled = words.isNotBlank()) { Text(t("Rechercher")) }
             if (result != null) {
-                OutlinedButton(onClick = { search.clear(); words = "" }) { Text("Effacer la recherche") }
+                OutlinedButton(onClick = { search.clear(); words = "" }) { Text(t("Effacer la recherche")) }
             }
         }
         NewsSources(controller, isPrivate)
@@ -90,7 +91,7 @@ private fun Fold(title: String, open: Boolean, onClick: () -> Unit) {
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { stateDescription = if (open) "Déplié" else "Replié" },
+            .semantics { stateDescription = if (open) t("Déplié") else t("Replié") },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text((if (open) "▾ " else "▸ ") + title, fontWeight = FontWeight.Medium)
@@ -121,23 +122,23 @@ private fun NewsSources(controller: BrowserController, isPrivate: Boolean) {
     val choices = search.choices(isPrivate)
     val n = search.picked(isPrivate, mine, controller.newsCatalog).size
 
-    Fold("Choisir les sources ($n ${if (n > 1) "cochées" else "cochée"})", open) { open = !open }
+    Fold(t("Choisir les sources ({0} cochée(s))", n), open) { open = !open }
     if (!open) return
     Column(Modifier.padding(start = 8.dp)) {
-        Text("Mes abonnements", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+        Text(t("Mes abonnements"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = { search.tickMine(isPrivate, mine.map { it.url }, true) }) { Text("Tout cocher") }
-            TextButton(onClick = { search.tickMine(isPrivate, mine.map { it.url }, false) }) { Text("Tout décocher") }
+            TextButton(onClick = { search.tickMine(isPrivate, mine.map { it.url }, true) }) { Text(t("Tout cocher")) }
+            TextButton(onClick = { search.tickMine(isPrivate, mine.map { it.url }, false) }) { Text(t("Tout décocher")) }
         }
         mine.forEach { f -> Tick(f.name, f.url !in choices.off) { search.tickMine(isPrivate, listOf(f.url), it) } }
         Text(
-            "Autres sources, sans s'abonner", style = MaterialTheme.typography.titleSmall,
+            t("Autres sources, sans s'abonner"), style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.padding(top = 8.dp).semantics { heading() },
         )
         search.others(mine, controller.newsCatalog).groupBy { it.category.ifBlank { "Autres" } }.forEach { (category, feeds) ->
             val ticked = feeds.count { it.url in choices.on }
             val isOpen = category in openCategories
-            Fold("$category (${feeds.size}${if (ticked > 0) ", $ticked ${if (ticked > 1) "cochées" else "cochée"}" else ""})", isOpen) {
+            Fold("$category (" + feeds.size + (if (ticked > 0) ", " + t("{0} cochée(s)", ticked) else "") + ")", isOpen) {
                 openCategories = if (isOpen) openCategories - category else openCategories + category
             }
             if (isOpen) feeds.forEach { f -> Tick(f.name, f.url in choices.on) { search.tickOther(isPrivate, f.url, it) } }
@@ -150,36 +151,36 @@ private fun summary(s: NewsSearchState): String {
     val n = s.hits.size
     return when {
         s.note.isNotEmpty() -> s.note
-        s.busy -> "Recherche en cours…"
-        n == 0 -> "Aucun article trouvé."
-        s.hits[0].rank == 5 -> "Aucun article ne contient tous vos mots. $n en ${if (n > 1) "contiennent" else "contient"} une partie."
-        else -> "$n article${if (n > 1) "s" else ""} dans ${s.total} source${if (s.total > 1) "s" else ""}."
+        s.busy -> t("Recherche en cours…")
+        n == 0 -> t("Aucun article trouvé.")
+        s.hits[0].rank == 5 -> t("Aucun article ne contient tous vos mots. {0} en contiennent une partie.", n)
+        else -> t("{0} article(s) dans {1} source(s).", n, s.total)
     }
 }
 
 @Composable
 private fun NewsResults(controller: BrowserController, s: NewsSearchState) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Text("Résultats : ${s.query}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+    Text(t("Résultats : {0}", s.query), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
     // Annoncé par TalkBack au début et à la fin seulement ; l'avancement s'affiche à part.
     Text(summary(s), fontWeight = FontWeight.Medium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-    if (s.busy) Text("${s.done} sur ${s.total} sources lues", style = MaterialTheme.typography.bodySmall, color = muted)
+    if (s.busy) Text(t("{0} sur {1} sources lues", s.done, s.total), style = MaterialTheme.typography.bodySmall, color = muted)
     s.hits.take(SHOWN).forEach { hit ->
         Hit(hit) { controller.navigate(controller.activeTabId, hit.url) }
         HorizontalDivider()
     }
     if (s.hits.size > SHOWN) {
-        Text("Les $SHOWN premiers sont affichés. Ajoutez un mot pour préciser.", style = MaterialTheme.typography.bodySmall, color = muted)
+        Text(t("Les {0} premiers sont affichés. Ajoutez un mot pour préciser.", SHOWN), style = MaterialTheme.typography.bodySmall, color = muted)
     }
     if (s.bad.isNotEmpty()) {
-        Text("Sources qui ne répondent pas : ${s.bad.joinToString(", ")}", style = MaterialTheme.typography.bodySmall, color = muted)
+        Text(t("Sources qui ne répondent pas : {0}", s.bad.joinToString(", ")), style = MaterialTheme.typography.bodySmall, color = muted)
     }
     if (s.query.isNotBlank()) {
         TextButton(onClick = { controller.navigate(controller.activeTabId, NewsSearch.pressUrl(s.query)) }) {
-            Text("Chercher dans toute la presse")
+            Text(t("Chercher dans toute la presse"))
         }
         Text(
-            "Ce lien envoie vos mots à proappli.com. La recherche ci-dessus reste sur votre appareil.",
+            t("Ce lien envoie vos mots à proappli.com. La recherche ci-dessus reste sur votre appareil."),
             style = MaterialTheme.typography.bodySmall, color = muted,
         )
     }
@@ -190,7 +191,7 @@ private fun NewsResults(controller: BrowserController, s: NewsSearchState) {
 private fun Hit(hit: NewsHit, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick).padding(vertical = 8.dp)) {
         Text(hit.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-        val day = if (hit.time > 0) DAY.format(Instant.ofEpochSecond(hit.time).atZone(ZoneId.systemDefault())) else "sans date"
+        val day = if (hit.time > 0) DAY.format(Instant.ofEpochSecond(hit.time).atZone(ZoneId.systemDefault())) else t("sans date")
         Text("${hit.source} · $day", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         if (hit.excerpt.isNotEmpty()) Text(hit.excerpt, style = MaterialTheme.typography.bodySmall)
     }

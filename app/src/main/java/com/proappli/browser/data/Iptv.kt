@@ -41,8 +41,7 @@ object Iptv {
     private const val ORG = "https://iptv-org.github.io/iptv/"
     private const val COUNTRIES = "https://iptv-org.github.io/api/countries.json"
     /** Pays proposés : Europe, États-Unis, Israël et Philippines. */
-    val SHOWN = ("AL AD AT BA BE BG BY CH CY CZ DE DK EE ES FI FR GR HR HU IE IS IT LI LT LU LV MC MD ME MK " +
-        "MT NL NO PL PT RO RS RU SE SI SK SM UA UK VA XK IL PH US").split(' ').toSet()
+    val SHOWN = ("AL AD AT BA BE BG BY CH CY CZ DE DK EE ES FI FR GR HR HU IE IS IT LI LT LU LV MC MD ME MK MT NL NO PL PT RO RS RU SE SI SK SM UA UK VA XK IL PH US").split(' ').toSet()
     private const val EXTRA_FR = "https://tvradiozap.eu/index.php/d/tvrztv.m3u"
     private const val GUIDE_FR = "https://xmltvfr.fr/xmltv/xmltv_tnt.zip"
     private val PAID = setOf("CanalPlus.fr", "CanalPlusSport.fr", "CanalPlusCinema.fr", "PlanetePlus.fr", "ParisPremiere.fr")
@@ -254,7 +253,7 @@ object Iptv {
     fun connect(url: String, timeout: Int): HttpURLConnection {
         var u = url
         repeat(8) {
-            if (!webUrl(u)) throw IOException("adresse refusée")
+            if (!webUrl(u)) throw IOException(t("adresse refusée"))
             val c = URL(u).openConnection() as HttpURLConnection
             c.connectTimeout = timeout
             c.readTimeout = timeout
@@ -262,15 +261,15 @@ object Iptv {
             c.setRequestProperty("User-Agent", AGENT)
             val code = c.responseCode
             if (code in 300..399) {
-                val next = c.getHeaderField("Location") ?: throw IOException("redirection vide")
+                val next = c.getHeaderField("Location") ?: throw IOException(t("redirection vide"))
                 u = URL(URL(u), next).toString()
                 c.disconnect()
             } else {
-                if (code !in 200..299) { c.disconnect(); throw IOException("réponse $code") }
+                if (code !in 200..299) { c.disconnect(); throw IOException(t("réponse {0}", code)) }
                 return c
             }
         }
-        throw IOException("trop de redirections")
+        throw IOException(t("trop de redirections"))
     }
 
     fun read(c: HttpURLConnection, max: Int, cut: Boolean): ByteArray = try {
@@ -282,7 +281,7 @@ object Iptv {
                 if (n < 0) return@use out.toByteArray()
                 out.write(buf, 0, n)
             }
-            if (!cut && s.read() >= 0) throw TvException("Cette liste est trop grosse.")
+            if (!cut && s.read() >= 0) throw TvException(t("Cette liste est trop grosse."))
             out.toByteArray()
         }
     } finally {
@@ -365,7 +364,7 @@ object Iptv {
             f.parentFile?.mkdirs()
             val tmp = File(f.parentFile, f.name + ".tmp")
             tmp.writeText(text)
-            if (!tmp.renameTo(f)) throw IOException("Écriture impossible")
+            if (!tmp.renameTo(f)) throw IOException(t("Écriture impossible"))
         }
 
         fun saveChecked() {
@@ -384,9 +383,9 @@ object Iptv {
             try {
                 val tmp = File(cache, f.name + ".tmp")
                 tmp.writeBytes(read(connect(url, 30000), MAX_LIST, false))
-                if (!tmp.renameTo(f)) throw IOException("écriture")
+                if (!tmp.renameTo(f)) throw IOException(t("écriture"))
             } catch (e: IOException) {
-                if (!f.exists()) throw TvException("Liste inaccessible. Vérifiez votre connexion.")      // sinon : l'ancienne copie sert encore
+                if (!f.exists()) throw TvException(t("Liste inaccessible. Vérifiez votre connexion."))      // sinon : l'ancienne copie sert encore
             }
             return f
         }
@@ -395,24 +394,24 @@ object Iptv {
             val a = JSONArray(fetch(COUNTRIES, 30 * 86400L).readText())
             (0 until a.length()).map { a.getJSONObject(it) }.filter { it.getString("code") in SHOWN }.map {
                 val code = it.getString("code")
-                val fr = java.util.Locale("", if (code == "UK") "GB" else code).getDisplayCountry(java.util.Locale.FRENCH)
-                TvSource(code, (it.optString("flag") + " " + if (fr.isEmpty() || fr == code) it.optString("name") else fr).trim(), "Pays")
+                val fr = java.util.Locale("", if (code == "UK") "GB" else code).getDisplayCountry(I18n.locale)
+                TvSource(code, (it.optString("flag") + " " + if (fr.isEmpty() || fr == code) it.optString("name") else fr).trim(), t("Pays"))
             }.sortedBy { plain(it.label.substringAfter(' ')) }
         } catch (_: Exception) {
-            listOf(TvSource("FR", "🇫🇷 France", "Pays"))
+            listOf(TvSource("FR", "🇫🇷 France", t("Pays")))
         }
 
         fun channels(src: String): List<TvChannel> = when {
             src == "mine" -> mine.map { channel(it.first, "", "", "", listOf(it.second), false) }
             src == "favs" -> favs.toList()
             src.startsWith("l:") -> {
-                val row = lists.firstOrNull { it.first == src.drop(2) } ?: throw TvException("Liste inconnue.")
+                val row = lists.firstOrNull { it.first == src.drop(2) } ?: throw TvException(t("Liste inconnue."))
                 merge(parseM3u(fetch(row.third).readText(), true))
             }
-            src.startsWith("w:") -> merge(parseM3u(fetch((PACKS[src] ?: throw TvException("Liste inconnue.")).third).readText()).filter { shown(it) })
+            src.startsWith("w:") -> merge(parseM3u(fetch((PACKS[src] ?: throw TvException(t("Liste inconnue."))).third).readText()).filter { shown(it) })
             src == "FR" -> france()
             Regex("[A-Z]{2}").matches(src) -> merge(parseM3u(fetch("${ORG}countries/${src.lowercase()}.m3u").readText()).filter { spoken(it) })
-            else -> throw TvException("Pays inconnu.")
+            else -> throw TvException(t("Pays inconnu."))
         }
 
         private fun france(): List<TvChannel> {
@@ -459,19 +458,19 @@ object Iptv {
         fun add(name0: String, url0: String): Pair<String, Int> {
             val url = url0.trim()
             val name = name0.replace(Regex("\\s+"), " ").trim().take(80)
-            if (!webUrl(url)) throw TvException("L’adresse doit commencer par http:// ou https://.")
+            if (!webUrl(url)) throw TvException(t("L’adresse doit commencer par http:// ou https://."))
             val (data, kind) = try {
                 val c = connect(url, 20000)
                 val k = (c.contentType ?: "").lowercase()
                 read(c, 300_000, true) to k
             } catch (e: Exception) {
-                throw TvException("Cette adresse ne répond pas (${e.message ?: "erreur"}).")
+                throw TvException(t("Cette adresse ne répond pas ({0}).", e.message ?: t("erreur")))
             }
             val text = data.toString(Charsets.UTF_8)
             val label = name.ifEmpty { hostOf(url) }
             if ("#EXTINF" in text && "#EXT-X-TARGETDURATION" !in text) {
                 val n = merge(parseM3u(text, true)).size
-                if (n == 0) throw TvException("Cette liste ne contient aucune chaîne lisible.")
+                if (n == 0) throw TvException(t("Cette liste ne contient aucune chaîne lisible."))
                 val id = sha(url).take(10)
                 lists.removeAll { it.first == id }
                 lists.add(Triple(id, label, url))
@@ -479,7 +478,7 @@ object Iptv {
                 return "l:$id" to n
             }
             if ("#EXTM3U" !in text.take(200) && !kind.startsWith("video/") && data.firstOrNull() != 'G'.code.toByte()) {
-                throw TvException("Ce n’est ni un flux de télévision ni une liste M3U.")
+                throw TvException(t("Ce n’est ni un flux de télévision ni une liste M3U."))
             }
             if (mine.none { it.second == url }) { mine.add(label to url); save() }
             return "mine" to 1

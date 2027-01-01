@@ -1,5 +1,6 @@
 package com.proappli.browser.browser
 
+import com.proappli.browser.data.t
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -73,7 +74,7 @@ class NewsSearchController(
         try {
             NewsSearch.saveChoices(file, c)
         } catch (_: IOException) {
-            toast("Choix des sources non enregistré")
+            toast(t("Choix des sources non enregistré"))
         }
     }
 
@@ -83,8 +84,8 @@ class NewsSearchController(
         val query = NewsSearch.Query(words)
         val start = NewsSearchState(words.trim(), isPrivate, feeds.size)
         state = when {
-            query.isEmpty -> start.copy(note = "Écrivez au moins un mot.")
-            feeds.isEmpty() -> start.copy(note = "Aucune source n'est cochée. Ouvrez « Choisir les sources ».")
+            query.isEmpty -> start.copy(note = t("Écrivez au moins un mot."))
+            feeds.isEmpty() -> start.copy(note = t("Aucune source n'est cochée. Ouvrez « Choisir les sources »."))
             else -> start.copy(busy = true)
         }
         if (state?.busy != true) return

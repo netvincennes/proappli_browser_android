@@ -9,6 +9,8 @@ object Credits {
         Credit("Project Gutenberg", "https://www.gutenberg.org/", "livres libres", "free books"),
         Credit("Internet Archive", "https://archive.org/", "livres libres", "free books"),
         Credit("Wikisource", "https://wikisource.org/", "livres libres", "free books"),
+        Credit("Openverse", "https://openverse.org/", "images libres", "free images"),
+        Credit("PairDrop", "https://pairdrop.net/", "envoi direct de fichiers", "direct file sending", "GPL-3.0"),
         Credit("iptv-org", "https://github.com/iptv-org/iptv", "listes publiques de chaînes de télévision", "public TV channel lists"),
         Credit("Free-TV", "https://github.com/Free-TV/IPTV", "liste de chaînes gratuites", "free channel list"),
         Credit("XMLTV Fr", "https://xmltvfr.fr/", "programme de télévision", "TV programme"),

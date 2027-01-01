@@ -106,7 +106,7 @@ object Blossom {
                             authHeader(privHex, pubHex, sha, size, filename, mime),
                         )
                     } catch (e: Exception) {
-                        return BlossomResult(false, message = "Signature de l'envoi Blossom impossible : ${e.message}")
+                        return BlossomResult(false, message = t("Signature de l'envoi Blossom impossible : {0}", e.message))
                     }
                 }
                 try {
@@ -116,30 +116,30 @@ object Blossom {
                         ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
                     val location = conn.getHeaderField("Location") ?: ""
                     if (status !in 200..299) {
-                        lastErr = "HTTP $status sur $endpoint : ${body.take(200)}"
+                        lastErr = t("HTTP {0} sur {1} : {2}", status, endpoint, body.take(200))
                         continue
                     }
                     var url = parseUrl(body, srv, sha)
                     if (url.isEmpty() && location.startsWith("http")) url = location
                     if (url.isEmpty() && status in 200..201) url = srv + "/" + sha
                     if (url.isNotEmpty()) {
-                        return BlossomResult(true, url = url, message = "Envoyé", status = status, sha256 = sha, size = size, mime = mime)
+                        return BlossomResult(true, url = url, message = t("Envoyé"), status = status, sha256 = sha, size = size, mime = mime)
                     }
                     return BlossomResult(
                         true, url = endpoint, status = status,
-                        message = "Envoyé (réponse du serveur) : ${body.take(300)}",
+                        message = t("Envoyé (réponse du serveur) : {0}", body.take(300)),
                         sha256 = sha, size = size, mime = mime,
                     )
                 } finally {
                     conn.disconnect()
                 }
             } catch (e: Exception) {
-                lastErr = "$endpoint : ${e.message ?: "erreur"}"
+                lastErr = "$endpoint : ${e.message ?: t("erreur")}"
             }
         }
         return BlossomResult(
             false,
-            message = "Échec de l'envoi Blossom. $lastErr",
+            message = t("Échec de l'envoi Blossom. {0}", lastErr),
             sha256 = sha,
             size = size,
             mime = mime,

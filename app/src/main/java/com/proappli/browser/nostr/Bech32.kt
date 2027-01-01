@@ -1,5 +1,7 @@
 package com.proappli.browser.nostr
 
+import com.proappli.browser.data.t
+
 /**
  * NIP-19 : encodage/décodage bech32 (npub, nsec, note, nprofile).
  * Miroir de core/nostr_nip.py (mêmes règles, checksum bech32 classique).
@@ -82,22 +84,22 @@ object Bech32 {
 
     fun nip19Encode(hrp: String, raw: ByteArray): String {
         val data = convertBits(raw.map { it.toInt() and 0xff }, 8, 5, true)
-            ?: throw IllegalArgumentException("convertbits a échoué")
+            ?: throw IllegalArgumentException(t("convertbits a échoué"))
         return encodeWords(hrp, data)
     }
 
     fun nip19Decode(value: String): Pair<String, ByteArray> {
         val (hrp, words) = decodeWords(value.trim())
-            ?: throw IllegalArgumentException("bech32 invalide")
+            ?: throw IllegalArgumentException(t("bech32 invalide"))
         val raw = convertBits(words, 5, 8, false)
-            ?: throw IllegalArgumentException("charge utile invalide")
+            ?: throw IllegalArgumentException(t("charge utile invalide"))
         return hrp to ByteArray(raw.size) { raw[it].toByte() }
     }
 
     /** LUD-01 : encodage bech32 d'une URL LNURL (même algorithme que core/zaps.lnurl_encode). */
     fun lnurlEncode(url: String): String {
         val data = convertBits(url.toByteArray(Charsets.UTF_8).map { it.toInt() and 0xff }, 8, 5, true)
-            ?: throw IllegalArgumentException("convertbits a échoué")
+            ?: throw IllegalArgumentException(t("convertbits a échoué"))
         return encodeWords("lnurl", data)
     }
 
@@ -107,13 +109,13 @@ object Bech32 {
 
     fun hexFromNpub(npub: String): String {
         val (hrp, raw) = nip19Decode(npub)
-        if (hrp != "npub" || raw.size != 32) throw IllegalArgumentException("pas un npub")
+        if (hrp != "npub" || raw.size != 32) throw IllegalArgumentException(t("pas un npub"))
         return NostrCrypto.bytesToHex(raw)
     }
 
     fun hexFromNsec(nsec: String): String {
         val (hrp, raw) = nip19Decode(nsec)
-        if (hrp != "nsec" || raw.size != 32) throw IllegalArgumentException("pas un nsec")
+        if (hrp != "nsec" || raw.size != 32) throw IllegalArgumentException(t("pas un nsec"))
         return NostrCrypto.bytesToHex(raw)
     }
 
@@ -133,9 +135,9 @@ object Bech32 {
 
     fun pubhexFromNprofile(nprofile: String): String {
         val (hrp, raw) = nip19Decode(nprofile)
-        if (hrp != "nprofile") throw IllegalArgumentException("pas un nprofile")
-        val val0 = parseTlv(raw)[0]?.firstOrNull() ?: throw IllegalArgumentException("nprofile sans clé")
-        if (val0.size != 32) throw IllegalArgumentException("nprofile : clé invalide")
+        if (hrp != "nprofile") throw IllegalArgumentException(t("pas un nprofile"))
+        val val0 = parseTlv(raw)[0]?.firstOrNull() ?: throw IllegalArgumentException(t("nprofile sans clé"))
+        if (val0.size != 32) throw IllegalArgumentException(t("nprofile : clé invalide"))
         return NostrCrypto.bytesToHex(val0)
     }
 
@@ -145,13 +147,13 @@ object Bech32 {
         if (v.length == 66 && (v.startsWith("02") || v.startsWith("03")) && v.drop(2).all { it in "0123456789abcdef" }) {
             return v.substring(2)
         }
-        throw IllegalArgumentException("clé publique hex invalide")
+        throw IllegalArgumentException(t("clé publique hex invalide"))
     }
 
     /** Accepte npub, nprofile, hex 64 (ou 66 compressé), préfixe nostr: optionnel. */
     fun pubhexFromAny(value: String): String {
         var v = value.trim()
-        if (v.isEmpty()) throw IllegalArgumentException("valeur vide")
+        if (v.isEmpty()) throw IllegalArgumentException(t("valeur vide"))
         if (v.lowercase().startsWith("nostr:")) v = v.substring(6).trim()
         v = v.filterNot { it.isWhitespace() }
         val low = v.lowercase()

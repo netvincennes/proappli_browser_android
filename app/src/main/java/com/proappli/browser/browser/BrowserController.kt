@@ -154,7 +154,7 @@ data class FeedNote(
 data class TabState(
     val id: Long,
     val isPrivate: Boolean = false,
-    val title: String = "Nouvel onglet",
+    val title: String = t("Nouvel onglet"),
     val url: String = "pb://home",
     val isLoading: Boolean = false,
     val canGoBack: Boolean = false,
@@ -485,33 +485,33 @@ class BrowserController(val activity: Activity) {
     fun activeTab(): TabState? = tabs.firstOrNull { it.id == activeTabId }
 
     private fun titleFor(page: InternalPage): String = when (page) {
-        InternalPage.HOME -> "Accueil"
-        InternalPage.PLAY -> "Jeux"
-        InternalPage.PASSWORDS -> "Mots de passe"
-        InternalPage.WEATHER -> "Météo"
-        InternalPage.MUSIC -> "Radios"
-        InternalPage.NEWS -> "Actualités"
-        InternalPage.BOOKS -> "Livres"
-        InternalPage.AI -> "Intelligence artificielle"
-        InternalPage.TV -> "TV en direct"
-        InternalPage.FILES -> "Mes fichiers"
+        InternalPage.HOME -> t("Accueil")
+        InternalPage.PLAY -> t("Jeux")
+        InternalPage.PASSWORDS -> t("Mots de passe")
+        InternalPage.WEATHER -> t("Météo")
+        InternalPage.MUSIC -> t("Radios")
+        InternalPage.NEWS -> t("Actualités")
+        InternalPage.BOOKS -> t("Livres")
+        InternalPage.AI -> t("Intelligence artificielle")
+        InternalPage.TV -> t("TV en direct")
+        InternalPage.FILES -> t("Mes fichiers")
         InternalPage.VIDEOS -> t("Mes vidéos")
         InternalPage.IMAGES -> t("Mes images")
         InternalPage.ADS -> t("Petites annonces")
         InternalPage.FORUMS -> t("Forums")
         InternalPage.LINKS -> t("Envoyer un fichier")
-        InternalPage.DONATE -> "Soutenir le projet"
+        InternalPage.DONATE -> t("Soutenir le projet")
         InternalPage.ZAPS -> "Zaps"
         InternalPage.FEED -> "Fil public"
-        InternalPage.DM -> "Messages privés"
-        InternalPage.CONTACTS -> "Contacts"
-        InternalPage.UPDATE -> "Mises à jour"
-        InternalPage.DNS -> "DNS sécurisé"
-        InternalPage.ABOUT -> "À propos"
-        InternalPage.BOOKMARKS -> "Favoris"
-        InternalPage.HISTORY -> "Historique"
-        InternalPage.SETTINGS -> "Paramètres"
-        InternalPage.NOSTR -> "Identité Nostr"
+        InternalPage.DM -> t("Messages privés")
+        InternalPage.CONTACTS -> t("Contacts")
+        InternalPage.UPDATE -> t("Mises à jour")
+        InternalPage.DNS -> t("DNS sécurisé")
+        InternalPage.ABOUT -> t("À propos")
+        InternalPage.BOOKMARKS -> t("Favoris")
+        InternalPage.HISTORY -> t("Historique")
+        InternalPage.SETTINGS -> t("Paramètres")
+        InternalPage.NOSTR -> t("Identité Nostr")
         InternalPage.UNAVAILABLE -> "Page indisponible"
     }
 
@@ -522,7 +522,7 @@ class BrowserController(val activity: Activity) {
         val initial = TabState(
             id = id,
             isPrivate = isPrivate,
-            title = if (isPrivate) "Onglet privé" else "Nouvel onglet",
+            title = if (isPrivate) t("Onglet privé") else t("Nouvel onglet"),
             url = url ?: if (loadHome) "pb://home" else "",
             internal = if (url == null && loadHome) InternalPage.HOME else null,
         )
@@ -684,7 +684,7 @@ class BrowserController(val activity: Activity) {
                 "http", "https" -> loadUrl(tabId, input)
                 "pb" -> openInternal(tabId, input)
                 in EXTERNAL_SCHEMES -> openExternal(input)
-                else -> toast("Adresse non prise en charge")
+                else -> toast(t("Adresse non prise en charge"))
             }
             return
         }
@@ -722,7 +722,7 @@ class BrowserController(val activity: Activity) {
                 isLoading = true,
                 blockedOnPage = 0,
                 unavailableUri = "",
-                title = it.title.takeUnless { t -> t == "Nouvel onglet" || t == "Accueil" || t == "Onglet privé" }
+                title = it.title.takeUnless { x -> listOf(t("Nouvel onglet"), t("Accueil"), t("Onglet privé")).any { x == it || x == I18n.text(it) } }
                     ?: Blocker.hostOf(url).ifEmpty { url },
             )
         }
@@ -813,7 +813,7 @@ class BrowserController(val activity: Activity) {
     /** Livre entier dans l'IA. La discussion est gardée, donc jamais depuis un onglet privé. */
     fun analyseBook(book: com.proappli.browser.data.BookItem) {
         if (activeTab()?.isPrivate == true) {
-            toast("En navigation privée, rien n’est enregistré : utilisez un onglet normal pour analyser un livre.")
+            toast(t("En navigation privée, rien n’est enregistré : utilisez un onglet normal pour analyser un livre."))
             return
         }
         books.close()
@@ -906,7 +906,7 @@ class BrowserController(val activity: Activity) {
         try {
             activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (_: Exception) {
-            toast("Aucune application ne peut ouvrir ce lien")
+            toast(t("Aucune application ne peut ouvrir ce lien"))
         }
     }
 
@@ -927,18 +927,16 @@ class BrowserController(val activity: Activity) {
     }
 
     private fun addressMessage(npub: String): String =
-        "Bonjour, voici mon adresse pour m'écrire en privé avec Private Browser :\n\n$npub\n\n" +
-            "Copiez ce message, puis dans Private Browser ouvrez « Contacts » et touchez « Coller ».\n" +
-            "Pour installer Private Browser : https://proappli.com"
+        t("Bonjour, voici mon adresse pour m'écrire en privé avec Private Browser :\n\n{0}\n\nCopiez ce message, puis dans Private Browser ouvrez « Contacts » et touchez « Coller ».\nPour installer Private Browser : https://proappli.com", npub)
 
     fun shareAddress(npub: String) {
         try {
             val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                 .putExtra(Intent.EXTRA_SUBJECT, "Mon adresse Private Browser")
                 .putExtra(Intent.EXTRA_TEXT, addressMessage(npub))
-            activity.startActivity(Intent.createChooser(send, "Partager mon adresse"))
+            activity.startActivity(Intent.createChooser(send, t("Partager mon adresse")))
         } catch (_: Exception) {
-            toast("Partage indisponible")
+            toast(t("Partage indisponible"))
         }
     }
 
@@ -953,15 +951,15 @@ class BrowserController(val activity: Activity) {
                     .putExtra(Intent.EXTRA_TEXT, message)
             )
         } catch (_: Exception) {
-            copyToClipboard("Adresse", message)
-            toast("Aucune application trouvée : le message est copié")
+            copyToClipboard(t("Adresse"), message)
+            toast(t("Aucune application trouvée : le message est copié"))
         }
     }
 
     fun renameIdentity(id: String, name: String) {
         identityStore.rename(id, name)
         refreshIdentities()
-        toast("Nom enregistré")
+        toast(t("Nom enregistré"))
     }
 
     fun openFromIntent(intent: Intent?) {
@@ -1018,13 +1016,10 @@ class BrowserController(val activity: Activity) {
 
     private fun blockedPageHtml(url: String, rule: String?): String {
         val host = escapeHtml(Blocker.hostOf(url))
-        val suffix = if (rule != null) " (règle : ${escapeHtml(rule)})" else ""
-        return "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\">" +
-            "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Site bloqué</title>" +
-            "<style>body{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;padding:24px;line-height:1.5}" +
-            "h2{margin-top:0}</style></head><body><h2>Site bloqué par Private Browser</h2>" +
-            "<p><b>$host</b> figure dans la liste de blocage$suffix.</p>" +
-            "<p>Utilisez le bouclier 🛡 dans la barre d'adresse pour autoriser ce site.</p></body></html>"
+        val suffix = if (rule != null) t(" (règle : {0})", escapeHtml(rule)) else ""
+        return "<!doctype html><html lang=\"${I18n.current}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>" + t("Site bloqué") +
+            "</title><style>body{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;padding:24px;line-height:1.5}h2{margin-top:0}</style></head><body><h2>" + t("Site bloqué par Private Browser") +
+            "</h2><p>" + t("{0} figure dans la liste de blocage{1}.", "<b>$host</b>", suffix) + "</p><p>" + t("Utilisez le bouclier 🛡 dans la barre d'adresse pour autoriser ce site.") + "</p></body></html>"
     }
 
     private fun escapeHtml(s: String): String =
@@ -1278,9 +1273,9 @@ class BrowserController(val activity: Activity) {
             }
             val dm = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             dm.enqueue(request)
-            toast("Téléchargement : $filename")
+            toast(t("Téléchargement : {0}", filename))
         } catch (_: Exception) {
-            toast("Téléchargement impossible")
+            toast(t("Téléchargement impossible"))
         }
     }
 
@@ -1295,7 +1290,7 @@ class BrowserController(val activity: Activity) {
     /** En navigation privée, rien n'est enregistré. */
     private fun refusedInPrivate(): Boolean {
         if (activeTab()?.isPrivate != true) return false
-        toast("En navigation privée, rien n’est enregistré.")
+        toast(t("En navigation privée, rien n’est enregistré."))
         return true
     }
 
@@ -1312,12 +1307,12 @@ class BrowserController(val activity: Activity) {
         if (bookmarks.any { it.url == url }) {
             val updated = bookmarksStore.remove(bookmarks, url)
             setBookmarks(updated)
-            toast("Favori retiré")
+            toast(t("Favori retiré"))
         } else {
             val title = tab.title.ifBlank { Blocker.hostOf(url) }.ifBlank { url }
             val updated = bookmarksStore.add(bookmarks, title, url)
             setBookmarks(updated)
-            toast("Favori ajouté")
+            toast(t("Favori ajouté"))
         }
     }
 
@@ -1346,7 +1341,7 @@ class BrowserController(val activity: Activity) {
 
     fun clearBrowsingData() {
         doClearBrowsingData()
-        toast("Données de navigation effacées")
+        toast(t("Données de navigation effacées"))
     }
 
     private fun doClearBrowsingData() {
@@ -1465,11 +1460,11 @@ class BrowserController(val activity: Activity) {
         if (feedLoading) return
         if (feedMode == "following" && follows.isEmpty()) {
             feedNotes.clear()
-            feedStatus = "Aucun compte suivi : ajoutez des comptes avec « ＋ Suivre » sur une note de l'onglet Découvrir."
+            feedStatus = t("Aucun compte suivi : ajoutez des comptes avec « ＋ Suivre » sur une note de l'onglet Découvrir.")
             return
         }
         feedLoading = true
-        feedStatus = "Connexion aux relais…"
+        feedStatus = t("Connexion aux relais…")
         val mode = feedMode
         val followedNow = follows.map { it.pubkey }
         val myPub = activeIdentityOrNull()?.pubkeyHex.orEmpty()
@@ -1523,13 +1518,13 @@ class BrowserController(val activity: Activity) {
                     })
                 }
                 feedStatus = when {
-                    notes.isNotEmpty() -> "${notes.size} note(s) reçue(s)"
-                    mode == "following" -> "Aucune note récente des comptes suivis."
-                    feedNotes.isEmpty() -> "Aucune note reçue des relais (réessayez plus tard)."
-                    else -> "Relais injoignables — affichage du cache local."
+                    notes.isNotEmpty() -> t("{0} note(s) reçue(s)", notes.size)
+                    mode == "following" -> t("Aucune note récente des comptes suivis.")
+                    feedNotes.isEmpty() -> t("Aucune note reçue des relais (réessayez plus tard).")
+                    else -> t("Relais injoignables — affichage du cache local.")
                 }
             } catch (e: Exception) {
-                feedStatus = "Relais injoignables : ${e.message ?: "erreur réseau"}"
+                feedStatus = t("Relais injoignables : {0}", e.message ?: t("erreur réseau"))
             } finally {
                 feedLoading = false
             }
@@ -1554,19 +1549,19 @@ class BrowserController(val activity: Activity) {
     fun toggleFollow(pubkey: String, label: String = ""): Boolean {
         val pk = pubkey.trim().lowercase()
         if (pk.length != 64) {
-            toast("Clé publique invalide")
+            toast(t("Clé publique invalide"))
             return false
         }
         val existing = follows.indexOfFirst { it.pubkey == pk }
         if (existing >= 0) {
             follows.removeAt(existing)
             FollowsStore.save(followsFile, follows)
-            toast("Compte retiré des suivis")
+            toast(t("Compte retiré des suivis"))
             return true
         }
         follows.add(FollowEntry(pk, label.trim().take(80), (System.currentTimeMillis() / 1000).toString()))
         FollowsStore.save(followsFile, follows)
-        toast("Compte suivi")
+        toast(t("Compte suivi"))
         return true
     }
 
@@ -1574,15 +1569,15 @@ class BrowserController(val activity: Activity) {
 
     fun reactToNote(note: FeedNote): Boolean {
         val ident = activeIdentityOrNull() ?: run {
-            toast("Mode anonyme : choisissez un profil pour réagir")
+            toast(t("Mode anonyme : choisissez un profil pour réagir"))
             return false
         }
         val priv = identityStore.privateKeyHex(ident.id) ?: run {
-            toast("Clé privée indisponible (lecture seule)")
+            toast(t("Clé privée indisponible (lecture seule)"))
             return false
         }
         if (reactedByMe[note.id] == true) {
-            toast("Vous avez déjà réagi à cette note")
+            toast(t("Vous avez déjà réagi à cette note"))
             return false
         }
         scope.launch {
@@ -1595,12 +1590,12 @@ class BrowserController(val activity: Activity) {
                 if (results.any { it.ok }) {
                     reactionCounts[note.id] = (reactionCounts[note.id] ?: 0) + 1
                     reactedByMe[note.id] = true
-                    toast("Réaction publiée ❤️")
+                    toast(t("Réaction publiée ❤️"))
                 } else {
-                    toast("Réaction refusée par les relais")
+                    toast(t("Réaction refusée par les relais"))
                 }
             } catch (e: Exception) {
-                toast("Réaction impossible : ${e.message ?: "erreur"}")
+                toast(t("Réaction impossible : {0}", e.message ?: t("erreur")))
             }
         }
         return true
@@ -1608,11 +1603,11 @@ class BrowserController(val activity: Activity) {
 
     fun repostNote(note: FeedNote): Boolean {
         val ident = activeIdentityOrNull() ?: run {
-            toast("Mode anonyme : choisissez un profil pour republier")
+            toast(t("Mode anonyme : choisissez un profil pour republier"))
             return false
         }
         val priv = identityStore.privateKeyHex(ident.id) ?: run {
-            toast("Clé privée indisponible (lecture seule)")
+            toast(t("Clé privée indisponible (lecture seule)"))
             return false
         }
         scope.launch {
@@ -1623,10 +1618,10 @@ class BrowserController(val activity: Activity) {
                     relayClient.publish(nostrStore.enabledRelays(), event, 9000)
                 }
                 val ok = results.count { it.ok }
-                feedStatus = if (ok > 0) "Note republiée sur $ok/${results.size} relais" else "Republication refusée par les relais"
-                toast(if (ok > 0) "Note republiée" else "Republication impossible")
+                feedStatus = if (ok > 0) t("Note republiée sur {0}/{1} relais", ok, results.size) else t("Republication refusée par les relais")
+                toast(if (ok > 0) t("Note republiée") else "Republication impossible")
             } catch (e: Exception) {
-                toast("Republication impossible : ${e.message ?: "erreur"}")
+                toast(t("Republication impossible : {0}", e.message ?: t("erreur")))
             }
         }
         return true
@@ -1637,15 +1632,15 @@ class BrowserController(val activity: Activity) {
         val text = content.trim()
         if (text.isEmpty()) return false
         if (text.length > 5000) {
-            toast("Note trop longue (5000 caractères max)")
+            toast(t("Note trop longue (5000 caractères max)"))
             return false
         }
         val ident = activeIdentityOrNull() ?: run {
-            toast("Mode anonyme : choisissez un profil pour publier")
+            toast(t("Mode anonyme : choisissez un profil pour publier"))
             return false
         }
         val priv = identityStore.privateKeyHex(ident.id) ?: run {
-            toast("Clé privée indisponible (lecture seule)")
+            toast(t("Clé privée indisponible (lecture seule)"))
             return false
         }
         if (feedPublishing) return false
@@ -1668,16 +1663,16 @@ class BrowserController(val activity: Activity) {
                     profileLabels[ident.pubkeyHex] = ident.label
                     val note = feedNoteFromEvent(event)
                     if (note != null) feedNotes.add(0, note.copy(authorName = ident.label))
-                    feedStatus = "Note publiée sur $ok/${results.size} relais"
-                    toast("Note publiée")
+                    feedStatus = t("Note publiée sur {0}/{1} relais", ok, results.size)
+                    toast(t("Note publiée"))
                 } else {
                     val reason = results.firstOrNull { !it.ok }?.reason.orEmpty()
-                    feedStatus = "Publication refusée par les relais" + if (reason.isNotEmpty()) " : $reason" else ""
-                    toast("Publication impossible")
+                    feedStatus = t("Publication refusée par les relais") + if (reason.isNotEmpty()) " : $reason" else ""
+                    toast(t("Publication impossible"))
                 }
             } catch (e: Exception) {
-                feedStatus = "Publication impossible : ${e.message ?: "erreur"}"
-                toast("Publication impossible")
+                feedStatus = "Publication impossible : ${e.message ?: t("erreur")}"
+                toast(t("Publication impossible"))
             } finally {
                 feedPublishing = false
             }
@@ -1696,37 +1691,37 @@ class BrowserController(val activity: Activity) {
         if (url.isEmpty()) return false
         if (!url.startsWith("ws://") && !url.startsWith("wss://")) {
             if (url.contains("://")) {
-                toast("Un relais Nostr commence par wss://")
+                toast(t("Un relais Nostr commence par wss://"))
                 return false
             }
             url = "wss://$url"
         }
         val hostPart = url.substringAfter("://").substringBefore("/")
         if (hostPart.isBlank() || !hostPart.contains(".")) {
-            toast("Adresse de relais invalide")
+            toast(t("Adresse de relais invalide"))
             return false
         }
         val current = nostrStore.listRelayUrls().toMutableList()
         if (url in current) {
-            toast("Ce relais est déjà dans la liste")
+            toast(t("Ce relais est déjà dans la liste"))
             return false
         }
         current.add(url)
         nostrStore.setRelays(current)
         reloadNostrRelays()
-        toast("Relais ajouté")
+        toast(t("Relais ajouté"))
         return true
     }
 
     fun removeNostrRelay(url: String) {
         val current = nostrStore.listRelayUrls()
         if (current.size <= 1) {
-            toast("Gardez au moins un relais")
+            toast(t("Gardez au moins un relais"))
             return
         }
         nostrStore.setRelays(current.filterNot { it == url })
         reloadNostrRelays()
-        toast("Relais retiré")
+        toast(t("Relais retiré"))
     }
 
     fun cachedProfileAbout(pubkey: String): String = nostrStore.getProfile(pubkey.lowercase())?.about ?: ""
@@ -1734,11 +1729,11 @@ class BrowserController(val activity: Activity) {
     /** Publie le profil public Nostr (kind 0) : nom, présentation et adresse Lightning (lud16). */
     fun publishProfile(nameInput: String, aboutInput: String, lud16Input: String): Boolean {
         val ident = activeIdentityOrNull() ?: run {
-            toast("Mode anonyme : choisissez un profil")
+            toast(t("Mode anonyme : choisissez un profil"))
             return false
         }
         val priv = identityStore.privateKeyHex(ident.id) ?: run {
-            toast("Clé privée indisponible (lecture seule)")
+            toast(t("Clé privée indisponible (lecture seule)"))
             return false
         }
         if (profilePublishing) return false
@@ -1748,12 +1743,12 @@ class BrowserController(val activity: Activity) {
         if (lud16.isNotEmpty()) {
             val parts = lud16.split("@")
             if (parts.size != 2 || parts[0].isBlank() || !parts[1].contains(".")) {
-                toast("Adresse Lightning invalide (format nom@domaine)")
+                toast(t("Adresse Lightning invalide (format nom@domaine)"))
                 return false
             }
         }
         profilePublishing = true
-        profileStatus = "Publication du profil…"
+        profileStatus = t("Publication du profil…")
         scope.launch {
             try {
                 val meta = JSONObject()
@@ -1780,16 +1775,16 @@ class BrowserController(val activity: Activity) {
                     }
                     refreshIdentities()
                     profileLabels[ident.pubkeyHex] = name
-                    profileStatus = "Profil publié sur $ok/${results.size} relais"
-                    toast("Profil publié")
+                    profileStatus = t("Profil publié sur {0}/{1} relais", ok, results.size)
+                    toast(t("Profil publié"))
                 } else {
                     val reason = results.firstOrNull { !it.ok }?.reason.orEmpty()
-                    profileStatus = "Publication refusée par les relais" + if (reason.isNotEmpty()) " : $reason" else ""
-                    toast("Publication impossible")
+                    profileStatus = t("Publication refusée par les relais") + if (reason.isNotEmpty()) " : $reason" else ""
+                    toast(t("Publication impossible"))
                 }
             } catch (e: Exception) {
-                profileStatus = "Publication impossible : ${e.message ?: "erreur"}"
-                toast("Publication impossible")
+                profileStatus = "Publication impossible : ${e.message ?: t("erreur")}"
+                toast(t("Publication impossible"))
             } finally {
                 profilePublishing = false
             }
@@ -1803,15 +1798,15 @@ class BrowserController(val activity: Activity) {
         zapResult = null
         zapError = null
         val ident = activeIdentityOrNull() ?: run {
-            zapError = "Mode anonyme : choisissez un profil pour signer le zap."
+            zapError = t("Mode anonyme : choisissez un profil pour signer le zap.")
             return
         }
         val priv = identityStore.privateKeyHex(ident.id) ?: run {
-            zapError = "Clé privée indisponible pour ce profil (lecture seule)."
+            zapError = t("Clé privée indisponible pour ce profil (lecture seule).")
             return
         }
         if (amountSats <= 0) {
-            zapError = "Montant invalide."
+            zapError = t("Montant invalide.")
             return
         }
         zapWorking = true
@@ -1828,7 +1823,7 @@ class BrowserController(val activity: Activity) {
                 }
                 if (labels.isNotEmpty()) profileLabels.putAll(labels)
                 if (target.isEmpty()) {
-                    zapError = "Cet auteur n'a pas publié d'adresse Lightning (lud16) dans son profil Nostr."
+                    zapError = t("Cet auteur n'a pas publié d'adresse Lightning (lud16) dans son profil Nostr.")
                     return@launch
                 }
                 val res = withContext(Dispatchers.IO) {
@@ -1859,7 +1854,7 @@ class BrowserController(val activity: Activity) {
         val pk = try {
             Bech32.pubhexFromAny(Bech32.findAddress(value).ifEmpty { value })
         } catch (_: Exception) {
-            toast("Adresse invalide : elle commence par npub1")
+            toast(t("Adresse invalide : elle commence par npub1"))
             return false
         }
         val npub = try {
@@ -1870,9 +1865,9 @@ class BrowserController(val activity: Activity) {
         val ok = historyStore.addContact(name, pk, npub, notes)
         if (ok) {
             loadContacts()
-            toast("Contact ajouté")
+            toast(t("Contact ajouté"))
         } else {
-            toast("Ajout impossible")
+            toast(t("Ajout impossible"))
         }
         return ok
     }
@@ -1880,7 +1875,7 @@ class BrowserController(val activity: Activity) {
     fun deleteContact(pubkey: String) {
         historyStore.deleteContact(pubkey)
         loadContacts()
-        toast("Contact supprimé")
+        toast(t("Contact supprimé"))
     }
 
     // ---- messages privés (NIP-17 / NIP-44, repli NIP-04) ----
@@ -1897,7 +1892,7 @@ class BrowserController(val activity: Activity) {
         val pk = try {
             Bech32.pubhexFromAny(Bech32.findAddress(pubkey).ifEmpty { pubkey })
         } catch (_: Exception) {
-            toast("Destinataire invalide")
+            toast(t("Destinataire invalide"))
             return
         }
         dmSelectedPeer = pk
@@ -1925,16 +1920,16 @@ class BrowserController(val activity: Activity) {
         if (dmLoading) return
         val ident = activeIdentityOrNull()
         if (ident == null) {
-            dmStatus = "Mode anonyme : choisissez un profil pour synchroniser vos messages."
+            dmStatus = t("Mode anonyme : choisissez un profil pour synchroniser vos messages.")
             return
         }
         val priv = identityStore.privateKeyHex(ident.id)
         if (priv == null) {
-            dmStatus = "Clé privée indisponible pour ce profil (lecture seule)."
+            dmStatus = t("Clé privée indisponible pour ce profil (lecture seule).")
             return
         }
         dmLoading = true
-        dmStatus = "Synchronisation…"
+        dmStatus = t("Synchronisation…")
         scope.launch {
             try {
                 val (status, labels, peers) = withContext(Dispatchers.IO) { syncDmsBlocking(ident, priv) }
@@ -1950,7 +1945,7 @@ class BrowserController(val activity: Activity) {
                     }
                 }
             } catch (e: Exception) {
-                dmStatus = "Synchronisation impossible : ${e.message ?: "erreur réseau"}"
+                dmStatus = t("Synchronisation impossible : {0}", e.message ?: t("erreur réseau"))
             } finally {
                 dmLoading = false
             }
@@ -2021,7 +2016,7 @@ class BrowserController(val activity: Activity) {
         }
         val peers = nostrStore.listDmPeers()
         return SyncDmResult(
-            status = "${events.size} événement(s) reçu(s), $stored nouveau(x) message(s)",
+            status = t("{0} événement(s) reçu(s), {1} nouveau(x) message(s)", events.size, stored),
             labels = labels,
             peers = peers,
         )
@@ -2032,26 +2027,26 @@ class BrowserController(val activity: Activity) {
         val msg = text.trim()
         if (msg.isEmpty()) return false
         if (msg.length > 4000) {
-            toast("Message trop long (4000 caractères max)")
+            toast(t("Message trop long (4000 caractères max)"))
             return false
         }
         val peerPub = try {
             Bech32.pubhexFromAny(peerInput)
         } catch (_: Exception) {
-            toast("Destinataire invalide (npub, nprofile ou clé hex)")
+            toast(t("Destinataire invalide (npub, nprofile ou clé hex)"))
             return false
         }
         val ident = activeIdentityOrNull() ?: run {
-            toast("Mode anonyme : choisissez un profil pour envoyer")
+            toast(t("Mode anonyme : choisissez un profil pour envoyer"))
             return false
         }
         val priv = identityStore.privateKeyHex(ident.id) ?: run {
-            toast("Clé privée indisponible (lecture seule)")
+            toast(t("Clé privée indisponible (lecture seule)"))
             return false
         }
         if (dmSending) return false
         dmSending = true
-        dmStatus = "Envoi…"
+        dmStatus = t("Envoi…")
         scope.launch {
             try {
                 val (status, ok, labels) = withContext(Dispatchers.IO) { sendDmBlocking(ident, priv, peerPub, msg) }
@@ -2064,13 +2059,13 @@ class BrowserController(val activity: Activity) {
                     val msgs = withContext(Dispatchers.IO) { nostrStore.listDms(peerPub) }
                     dmMessages.clear()
                     dmMessages.addAll(msgs)
-                    toast("Message envoyé")
+                    toast(t("Message envoyé"))
                 } else {
-                    toast("Envoi impossible")
+                    toast(t("Envoi impossible"))
                 }
             } catch (e: Exception) {
-                dmStatus = "Envoi impossible : ${e.message ?: "erreur"}"
-                toast("Envoi impossible")
+                dmStatus = "Envoi impossible : ${e.message ?: t("erreur")}"
+                toast(t("Envoi impossible"))
             } finally {
                 dmSending = false
             }
@@ -2115,7 +2110,7 @@ class BrowserController(val activity: Activity) {
                 results = relayClient.publish(relays, ev, 9000)
                 event = ev
             } catch (e: Exception) {
-                return SendDmResult("Envoi impossible : ${e.message ?: "erreur"}", false, emptyMap())
+                return SendDmResult("Envoi impossible : ${e.message ?: t("erreur")}", false, emptyMap())
             }
         }
         val ok = results.any { it.ok }
@@ -2134,9 +2129,9 @@ class BrowserController(val activity: Activity) {
         }
         val okCount = results.count { it.ok }
         val status = if (ok) {
-            "Envoyé ($mode) sur $okCount/${results.size} relais"
+            t("Envoyé ({0}) sur {1}/{2} relais", mode, okCount, results.size)
         } else {
-            "Envoi refusé par les relais" + (results.firstOrNull { !it.ok }?.reason?.takeIf { it.isNotEmpty() }?.let { " : $it" } ?: "")
+            t("Envoi refusé par les relais") + (results.firstOrNull { !it.ok }?.reason?.takeIf { it.isNotEmpty() }?.let { " : $it" } ?: "")
         }
         return SendDmResult(status, ok, emptyMap())
     }
@@ -2164,9 +2159,9 @@ class BrowserController(val activity: Activity) {
         val (updated, count) = bookmarksStore.importJson(bookmarks, text)
         if (count > 0) {
             setBookmarks(updated)
-            toast("$count favori(s) importé(s)")
+            toast(t("{0} favori(s) importé(s)", count))
         } else {
-            toast("Aucun favori importé (fichier JSON invalide ?)")
+            toast(t("Aucun favori importé (fichier JSON invalide ?)"))
         }
         return count
     }
@@ -2211,7 +2206,7 @@ class BrowserController(val activity: Activity) {
         if (blockListUpdating) return
         val defs = BLOCKLIST_CATALOG.filter { it.url != null && settings.enabled_blocklists.contains(it.id) }
         if (defs.isEmpty()) {
-            toast("Aucune liste téléchargeable activée")
+            toast(t("Aucune liste téléchargeable activée"))
             return
         }
         blockListUpdating = true
@@ -2226,7 +2221,7 @@ class BrowserController(val activity: Activity) {
                         ok++
                     } catch (e: Exception) {
                         fail++
-                        lastError = e.message ?: "erreur"
+                        lastError = e.message ?: t("erreur")
                     }
                 }
                 Triple(ok, fail, lastError)
@@ -2237,9 +2232,9 @@ class BrowserController(val activity: Activity) {
             val (ok, fail, err) = res
             toast(
                 when {
-                    fail == 0 -> "$ok liste(s) mise(s) à jour"
-                    ok == 0 -> "Mise à jour impossible : $err"
-                    else -> "$ok liste(s) mise(s) à jour, $fail échec(s)"
+                    fail == 0 -> t("{0} liste(s) mise(s) à jour", ok)
+                    ok == 0 -> t("Mise à jour impossible : {0}", err)
+                    else -> t("{0} liste(s) mise(s) à jour, {1} échec(s)", ok, fail)
                 }
             )
         }
@@ -2264,13 +2259,13 @@ class BrowserController(val activity: Activity) {
                     val n = reader.read(buf)
                     if (n < 0) break
                     sb.append(buf, 0, n)
-                    if (sb.length > 12 * 1024 * 1024) throw UpdateException("Liste trop volumineuse")
+                    if (sb.length > 12 * 1024 * 1024) throw UpdateException(t("Liste trop volumineuse"))
                 }
                 sb.toString()
             }
             val domains = Blocker.parseListText(text)
                 .filter { '.' in it && it != "localhost" && !it.startsWith("localhost.") && it != "local" }
-            if (domains.isEmpty()) throw UpdateException("liste vide")
+            if (domains.isEmpty()) throw UpdateException(t("liste vide"))
             val header = "# source: ${def.url}\n# updated: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())}\n"
             val target = File(listFilesDir, "${def.id}.txt")
             target.parentFile?.mkdirs()
@@ -2337,9 +2332,9 @@ class BrowserController(val activity: Activity) {
                 val res = withContext(Dispatchers.IO) { Weather.geocode(q) }
                 weatherPlaces.clear()
                 weatherPlaces.addAll(res)
-                if (res.isEmpty()) weatherError = "Aucune ville trouvée pour « $q »."
+                if (res.isEmpty()) weatherError = t("Aucune ville trouvée pour « {0} ».", q)
             } catch (e: Exception) {
-                weatherError = e.message ?: "Recherche impossible"
+                weatherError = e.message ?: t("Recherche impossible")
             } finally {
                 weatherLoading = false
             }
@@ -2377,7 +2372,7 @@ class BrowserController(val activity: Activity) {
 
     fun refreshWeather(force: Boolean = false) {
         val lat = weatherLat ?: run {
-            weatherError = "Choisissez une ville."
+            weatherError = t("Choisissez une ville.")
             return
         }
         val lon = weatherLon ?: return
@@ -2393,7 +2388,7 @@ class BrowserController(val activity: Activity) {
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                weatherError = e.message ?: "Météo indisponible (Open-Meteo injoignable)"
+                weatherError = e.message ?: t("Météo indisponible (Open-Meteo injoignable)")
             } finally {
                 // Une demande remplacée par une autre ne doit pas éteindre « Chargement… ».
                 if (weatherJob === coroutineContext[kotlinx.coroutines.Job]) weatherLoading = false
@@ -2431,17 +2426,17 @@ class BrowserController(val activity: Activity) {
     fun addCustomRadio(name: String, url: String): Boolean {
         val u = url.trim()
         if (!u.startsWith("http://") && !u.startsWith("https://")) {
-            toast("Adresse de flux invalide (http:// ou https://)")
+            toast(t("Adresse de flux invalide (http:// ou https://)"))
             return false
         }
         if (radios.any { it.url == u }) {
-            toast("Cette radio est déjà dans la liste")
+            toast(t("Cette radio est déjà dans la liste"))
             return false
         }
         val label = name.trim().ifEmpty { u.substringAfter("://").substringBefore("/") }
         radios.add(0, RadioStation(label, u, "", favorite = true, custom = true))
         persistRadios()
-        toast("Radio ajoutée")
+        toast(t("Radio ajoutée"))
         return true
     }
 
@@ -2449,7 +2444,7 @@ class BrowserController(val activity: Activity) {
         if (radioPlayingUrl == url) stopRadio()
         radios.removeAll { it.url == url && it.custom }
         persistRadios()
-        toast("Radio retirée")
+        toast(t("Radio retirée"))
     }
 
     fun toggleRadioPlay(station: RadioStation) {
@@ -2466,7 +2461,7 @@ class BrowserController(val activity: Activity) {
                 p.addListener(object : Player.Listener {
                     override fun onPlaybackStateChanged(state: Int) {
                         when (state) {
-                            Player.STATE_BUFFERING -> radioStatus = "Mise en mémoire…"
+                            Player.STATE_BUFFERING -> radioStatus = t("Mise en mémoire…")
                             Player.STATE_READY -> radioStatus = null
                             Player.STATE_ENDED -> stopRadio()
                         }
@@ -2477,7 +2472,7 @@ class BrowserController(val activity: Activity) {
                     }
 
                     override fun onPlayerError(error: PlaybackException) {
-                        radioStatus = "Lecture impossible : ${error.errorCodeName}"
+                        radioStatus = t("Lecture impossible : {0}", error.errorCodeName)
                         radioPlayingUrl = null
                         radioPlayingName = null
                     }
@@ -2492,9 +2487,9 @@ class BrowserController(val activity: Activity) {
             player.play()
             radioPlayingUrl = station.url
             radioPlayingName = station.name
-            radioStatus = "Mise en mémoire…"
+            radioStatus = t("Mise en mémoire…")
         } catch (e: Exception) {
-            radioStatus = "Lecture impossible : ${e.message ?: "erreur"}"
+            radioStatus = t("Lecture impossible : {0}", e.message ?: t("erreur"))
             toast(radioStatus!!)
         }
     }
@@ -2539,11 +2534,11 @@ class BrowserController(val activity: Activity) {
     fun refreshNews() {
         if (newsLoading) return
         if (newsFeeds.isEmpty()) {
-            newsStatus = "Aucun flux RSS abonné."
+            newsStatus = t("Aucun flux RSS abonné.")
             return
         }
         newsLoading = true
-        newsStatus = "Chargement des flux…"
+        newsStatus = t("Chargement des flux…")
         val feeds = newsFeeds.toList()
         scope.launch {
             val res = withContext(Dispatchers.IO) {
@@ -2564,7 +2559,7 @@ class BrowserController(val activity: Activity) {
             newsArticles.addAll(res.first)
             newsLoading = false
             newsStatus = when {
-                res.first.isEmpty() -> "Aucun article reçu (${res.second} flux en échec)"
+                res.first.isEmpty() -> t("Aucun article reçu ({0} flux en échec)", res.second)
                 res.second > 0 -> "${res.first.size} article(s) — ${res.second} flux injoignable(s)"
                 else -> "${res.first.size} article(s) depuis ${feeds.size} flux"
             }
@@ -2574,16 +2569,16 @@ class BrowserController(val activity: Activity) {
     fun addNewsFeed(name: String, url: String): Boolean {
         val u = url.trim()
         if (!u.startsWith("http://") && !u.startsWith("https://")) {
-            toast("Adresse de flux invalide (http:// ou https://)")
+            toast(t("Adresse de flux invalide (http:// ou https://)"))
             return false
         }
         if (newsFeeds.any { it.url.equals(u, true) }) {
-            toast("Flux déjà abonné")
+            toast(t("Flux déjà abonné"))
             return false
         }
         newsFeeds.add(FeedSource(name.trim().ifEmpty { u }, u))
         Feeds.saveSubscribed(feedsFile, newsFeeds)
-        toast("Flux ajouté")
+        toast(t("Flux ajouté"))
         refreshNews()
         return true
     }
@@ -2618,7 +2613,7 @@ class BrowserController(val activity: Activity) {
             try {
                 activity.startActivity(Intent(AndroidSettings.ACTION_SETTINGS))
             } catch (_: Exception) {
-                toast("Réglages réseau indisponibles")
+                toast(t("Réglages réseau indisponibles"))
             }
         }
     }
@@ -2726,13 +2721,13 @@ class BrowserController(val activity: Activity) {
                     if (!userInitiated && settings.update_check == "on" && settings.update_dismissed != info.version) {
                         updateAvailableVisible = true
                     }
-                    if (userInitiated) toast("Mise à jour disponible : ${info.version}")
+                    if (userInitiated) toast(t("Mise à jour disponible : {0}", info.version))
                 } else {
                     updateInfo = null
-                    if (userInitiated) toast("Private Browser est à jour ($name)")
+                    if (userInitiated) toast(t("Private Browser est à jour ({0})", name))
                 }
             }.onFailure { e ->
-                updateError = e.message ?: "Vérification impossible"
+                updateError = e.message ?: t("Vérification impossible")
                 if (userInitiated) toast(updateError!!)
             }
         }
@@ -2749,7 +2744,7 @@ class BrowserController(val activity: Activity) {
             }
             try {
                 val code = conn.responseCode
-                if (code !in 200..299) throw UpdateException("Le serveur de mise à jour a répondu $code.")
+                if (code !in 200..299) throw UpdateException(t("Le serveur de mise à jour a répondu {0}.", code))
                 val bytes = conn.inputStream.use { input ->
                     val out = ByteArrayOutputStream()
                     val buf = ByteArray(8192)
@@ -2758,7 +2753,7 @@ class BrowserController(val activity: Activity) {
                         val n = input.read(buf)
                         if (n < 0) break
                         total += n
-                        if (total > UpdateManifest.MAX_MANIFEST) throw UpdateException("Fichier de mise à jour trop volumineux.")
+                        if (total > UpdateManifest.MAX_MANIFEST) throw UpdateException(t("Fichier de mise à jour trop volumineux."))
                         out.write(buf, 0, n)
                     }
                     out.toByteArray()
@@ -2775,7 +2770,7 @@ class BrowserController(val activity: Activity) {
     fun downloadAndInstallUpdate() {
         val info = updateInfo ?: return
         val fileInfo = info.apk ?: run {
-            toast("Aucun APK dans la mise à jour")
+            toast(t("Aucun APK dans la mise à jour"))
             return
         }
         if (updateDownloadProgress != null) return
@@ -2802,12 +2797,12 @@ class BrowserController(val activity: Activity) {
             try {
                 val code = conn.responseCode
                 if (code !in 200..299) {
-                    toastMain("Téléchargement impossible (HTTP $code)")
+                    toastMain(t("Téléchargement impossible (HTTP {0})", code))
                     return null
                 }
                 val total = conn.contentLengthLong.takeIf { it > 0 } ?: f.size
                 if (total > UpdateManifest.MAX_FILE) {
-                    toastMain("Fichier de mise à jour trop volumineux")
+                    toastMain(t("Fichier de mise à jour trop volumineux"))
                     return null
                 }
                 val md = MessageDigest.getInstance("SHA-256")
@@ -2820,7 +2815,7 @@ class BrowserController(val activity: Activity) {
                             val n = input.read(buf)
                             if (n < 0) break
                             read += n
-                            if (read > UpdateManifest.MAX_FILE) throw UpdateException("Fichier trop volumineux")
+                            if (read > UpdateManifest.MAX_FILE) throw UpdateException(t("Fichier trop volumineux"))
                             md.update(buf, 0, n)
                             out.write(buf, 0, n)
                             if (total > 0) {
@@ -2836,12 +2831,12 @@ class BrowserController(val activity: Activity) {
                 val sha = md.digest().joinToString("") { "%02x".format(it) }
                 if (f.size > 0 && read != f.size) {
                     tmp.delete()
-                    toastMain("Taille du fichier incorrecte : téléchargement refusé")
+                    toastMain(t("Taille du fichier incorrecte : téléchargement refusé"))
                     return null
                 }
                 if (sha != f.sha256.lowercase()) {
                     tmp.delete()
-                    toastMain("Somme SHA-256 incorrecte : fichier refusé")
+                    toastMain(t("Somme SHA-256 incorrecte : fichier refusé"))
                     return null
                 }
                 if (target.exists()) target.delete()
@@ -2855,7 +2850,7 @@ class BrowserController(val activity: Activity) {
             }
         } catch (e: Exception) {
             tmp.delete()
-            toastMain("Téléchargement impossible : ${e.message ?: "erreur"}")
+            toastMain(t("Téléchargement impossible : {0}", e.message ?: t("erreur")))
             return null
         }
     }
@@ -2868,7 +2863,7 @@ class BrowserController(val activity: Activity) {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !appContext.packageManager.canRequestPackageInstalls()) {
                 pendingInstallAfterPermission = true
-                toast("Autorisez l'installation depuis Private Browser, puis revenez sur Mises à jour")
+                toast(t("Autorisez l'installation depuis Private Browser, puis revenez sur Mises à jour"))
                 activity.startActivity(
                     Intent(AndroidSettings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${appContext.packageName}"))
                 )
@@ -2880,9 +2875,9 @@ class BrowserController(val activity: Activity) {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             activity.startActivity(intent)
-            toast("Confirmez l'installation de la mise à jour")
+            toast(t("Confirmez l'installation de la mise à jour"))
         } catch (e: Exception) {
-            toast("Installation impossible : ${e.message ?: "erreur"}")
+            toast(t("Installation impossible : {0}", e.message ?: t("erreur")))
         }
     }
 
@@ -2894,13 +2889,13 @@ class BrowserController(val activity: Activity) {
         if (value.isNotEmpty()) {
             val parts = value.split("@")
             if (parts.size != 2 || parts[0].isBlank() || !parts[1].contains(".")) {
-                toast("Adresse Lightning invalide (format nom@domaine)")
+                toast(t("Adresse Lightning invalide (format nom@domaine)"))
                 return false
             }
         }
         identityStore.setLud16(ident.id, value)
         refreshIdentities()
-        toast(if (value.isEmpty()) "Adresse Lightning effacée" else "Adresse Lightning enregistrée")
+        toast(if (value.isEmpty()) t("Adresse Lightning effacée") else t("Adresse Lightning enregistrée"))
         return true
     }
 
@@ -2910,16 +2905,16 @@ class BrowserController(val activity: Activity) {
         zapError = null
         val ident = activeIdentityOrNull()
         if (ident == null) {
-            zapError = "Mode anonyme : aucun profil Nostr. Choisissez un profil pour signer le zap."
+            zapError = t("Mode anonyme : aucun profil Nostr. Choisissez un profil pour signer le zap.")
             return
         }
         val priv = identityStore.privateKeyHex(ident.id)
         if (priv == null) {
-            zapError = "Clé privée indisponible pour ce profil (lecture seule)."
+            zapError = t("Clé privée indisponible pour ce profil (lecture seule).")
             return
         }
         if (amountSats <= 0) {
-            zapError = "Montant invalide."
+            zapError = t("Montant invalide.")
             return
         }
         zapWorking = true
@@ -2948,7 +2943,7 @@ class BrowserController(val activity: Activity) {
         try {
             activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("lightning:$invoice")))
         } catch (_: Exception) {
-            toast("Aucun portefeuille Lightning installé — scannez le QR")
+            toast(t("Aucun portefeuille Lightning installé — scannez le QR"))
         }
     }
 
@@ -2990,12 +2985,12 @@ class BrowserController(val activity: Activity) {
                 val rm = activity.getSystemService(Context.ROLE_SERVICE) as android.app.role.RoleManager
                 if (rm.isRoleAvailable(android.app.role.RoleManager.ROLE_BROWSER)) {
                     if (rm.isRoleHeld(android.app.role.RoleManager.ROLE_BROWSER)) {
-                        toast("Private Browser est déjà le navigateur par défaut")
+                        toast(t("Private Browser est déjà le navigateur par défaut"))
                     } else {
                         activity.startActivity(rm.createRequestRoleIntent(android.app.role.RoleManager.ROLE_BROWSER))
                     }
                 } else {
-                    toast("Rôle de navigateur indisponible sur cet appareil")
+                    toast(t("Rôle de navigateur indisponible sur cet appareil"))
                 }
             } else {
                 activity.startActivity(
@@ -3003,7 +2998,7 @@ class BrowserController(val activity: Activity) {
                 )
             }
         } catch (e: Exception) {
-            toast("Réglage indisponible : ${e.message}")
+            toast(t("Réglage indisponible : {0}", e.message))
         }
     }
 
@@ -3110,10 +3105,10 @@ class BrowserController(val activity: Activity) {
             val ident = identityStore.createIdentity(name)
             refreshIdentities()
             onProfileChanged()
-            toast("Identité créée (${shortNpub(ident.npub)})")
+            toast(t("Identité créée ({0})", shortNpub(ident.npub)))
             true
         } catch (e: Exception) {
-            toast("Création impossible : ${e.message ?: "erreur"}")
+            toast(t("Création impossible : {0}", e.message ?: t("erreur")))
             false
         }
     }
@@ -3123,10 +3118,10 @@ class BrowserController(val activity: Activity) {
             val ident = identityStore.importIdentity(value, name)
             refreshIdentities()
             onProfileChanged()
-            toast("Identité importée (${shortNpub(ident.npub)})")
+            toast(t("Identité importée ({0})", shortNpub(ident.npub)))
             true
         } catch (e: Exception) {
-            toast("Import impossible : ${e.message ?: "clé invalide"}")
+            toast(t("Import impossible : {0}", e.message ?: t("clé invalide")))
             false
         }
     }
@@ -3135,8 +3130,8 @@ class BrowserController(val activity: Activity) {
         identityStore.setActive(id)
         refreshIdentities()
         onProfileChanged()
-        val label = activeIdentityOrNull()?.label ?: "Anonyme"
-        toast("Profil Nostr : $label")
+        val label = activeIdentityOrNull()?.label ?: t("Anonyme")
+        toast(t("Profil Nostr : {0}", label))
     }
 
     /** Mode anonyme : aucun profil utilisé, aucune clé exposée (active_id = "anon"). */
@@ -3144,7 +3139,7 @@ class BrowserController(val activity: Activity) {
         identityStore.setAnonymous()
         refreshIdentities()
         onProfileChanged()
-        toast("Mode anonyme : aucune clé exposée")
+        toast(t("Mode anonyme : aucune clé exposée"))
     }
 
     fun removeIdentity(id: String) {
@@ -3161,7 +3156,7 @@ class BrowserController(val activity: Activity) {
 
     fun revokeNip07Site(site: String) {
         nip07Perms.remove(site)
-        toast("Autorisation retirée pour $site")
+        toast(t("Autorisation retirée pour {0}", site))
     }
 
     // ---------------------------------------- partage, impression, MHTML, Blossom
@@ -3184,16 +3179,16 @@ class BrowserController(val activity: Activity) {
                 putExtra(Intent.EXTRA_SUBJECT, title)
                 putExtra(Intent.EXTRA_TEXT, text)
             }
-            activity.startActivity(Intent.createChooser(send, "Partager la page"))
+            activity.startActivity(Intent.createChooser(send, t("Partager la page")))
         } catch (_: Exception) {
-            toast("Partage indisponible")
+            toast(t("Partage indisponible"))
         }
     }
 
     fun copyCurrentLink() {
         val tab = activeTab() ?: return
         if (tab.internal != null) return
-        copyToClipboard("Lien", tab.url)
+        copyToClipboard(t("Lien"), tab.url)
     }
 
     fun shareCurrentPageOnNostr() {
@@ -3215,7 +3210,7 @@ class BrowserController(val activity: Activity) {
             val job = (wv.title?.takeIf { it.isNotBlank() } ?: tab.title.ifBlank { "page" }).take(60)
             pm.print(job, wv.createPrintDocumentAdapter(job), PrintAttributes.Builder().build())
         } catch (e: Exception) {
-            toast("Impression indisponible : ${e.message ?: "erreur"}")
+            toast(t("Impression indisponible : {0}", e.message ?: t("erreur")))
         }
     }
 
@@ -3316,24 +3311,24 @@ class BrowserController(val activity: Activity) {
         val peerPub = try {
             Bech32.pubhexFromAny(peerInput)
         } catch (_: Exception) {
-            toast("Destinataire invalide")
+            toast(t("Destinataire invalide"))
             return false
         }
         val ident = activeIdentityOrNull() ?: run {
-            toast("Mode anonyme : choisissez un profil pour envoyer")
+            toast(t("Mode anonyme : choisissez un profil pour envoyer"))
             return false
         }
         val priv = identityStore.privateKeyHex(ident.id) ?: run {
-            toast("Clé privée indisponible (lecture seule)")
+            toast(t("Clé privée indisponible (lecture seule)"))
             return false
         }
         dmSending = true
-        dmStatus = "Préparation de l'image…"
+        dmStatus = t("Préparation de l'image…")
         scope.launch {
             try {
                 val outcome = withContext(Dispatchers.IO) {
                     val bytes = prepareDmImage(imageUri)
-                        ?: return@withContext ImageDmOutcome("Image illisible ou format non supporté", false, emptyMap())
+                        ?: return@withContext ImageDmOutcome(t("Image illisible ou format non supporté"), false, emptyMap())
                     val up = Blossom.upload(
                         settings.blossom_server_url, bytes, "private-browser-dm.png", "image/png",
                         priv, ident.pubkeyHex,
@@ -3344,7 +3339,7 @@ class BrowserController(val activity: Activity) {
                     val msg = caption.trim().let { if (it.isEmpty()) up.url else it + "\n\n" + up.url }
                     val res = sendDmBlocking(ident, priv, peerPub, msg)
                     ImageDmOutcome(
-                        if (res.ok) "Image envoyée (Blossom) — ${res.status}" else "Image sur Blossom mais ${res.status}",
+                        if (res.ok) t("Image envoyée (Blossom) — {0}", res.status) else t("Image sur Blossom mais {0}", res.status),
                         res.ok,
                         res.labels,
                     )
@@ -3358,13 +3353,13 @@ class BrowserController(val activity: Activity) {
                     val msgs = withContext(Dispatchers.IO) { nostrStore.listDms(peerPub) }
                     dmMessages.clear()
                     dmMessages.addAll(msgs)
-                    toast("Image envoyée")
+                    toast(t("Image envoyée"))
                 } else {
                     toast(outcome.status.take(140))
                 }
             } catch (e: Exception) {
-                dmStatus = "Envoi de l'image impossible : ${e.message ?: "erreur"}"
-                toast("Envoi de l'image impossible")
+                dmStatus = t("Envoi de l'image impossible : {0}", e.message ?: t("erreur"))
+                toast(t("Envoi de l'image impossible"))
             } finally {
                 dmSending = false
             }
@@ -3399,7 +3394,7 @@ class BrowserController(val activity: Activity) {
         if (includeDiagnostics) {
             parts.add("---- Informations techniques ----\n" + feedbackDiagnostics())
         }
-        parts.add("— Envoyé depuis Private Browser Android")
+        parts.add(t("— Envoyé depuis Private Browser Android"))
         val body = parts.joinToString("\n\n")
         val subject = "[Private Browser Android] $kind"
         return try {
@@ -3409,14 +3404,14 @@ class BrowserController(val activity: Activity) {
                 putExtra(Intent.EXTRA_SUBJECT, subject)
                 putExtra(Intent.EXTRA_TEXT, body)
             }
-            activity.startActivity(Intent.createChooser(intent, "Envoyer le message à ProAppli"))
+            activity.startActivity(Intent.createChooser(intent, t("Envoyer le message à ProAppli")))
             true
         } catch (_: Exception) {
             try {
-                copyToClipboard("Adresse ProAppli", FEEDBACK_EMAIL)
+                copyToClipboard(t("Adresse ProAppli"), FEEDBACK_EMAIL)
             } catch (_: Exception) {
             }
-            toast("Aucune application e-mail : adresse $FEEDBACK_EMAIL copiée")
+            toast(t("Aucune application e-mail : adresse {0} copiée", FEEDBACK_EMAIL))
             false
         }
     }
@@ -3430,9 +3425,9 @@ class BrowserController(val activity: Activity) {
         try {
             val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText(label, text))
-            toast("Copié")
+            toast(t("Copié"))
         } catch (_: Exception) {
-            toast("Copie impossible")
+            toast(t("Copie impossible"))
         }
     }
 
@@ -3503,24 +3498,24 @@ class BrowserController(val activity: Activity) {
 
     fun togglePasswordsEnabled() {
         updateSettings(settings.copy(passwords_enabled = !settings.passwords_enabled))
-        toast(if (settings.passwords_enabled) "Enregistrement et remplissage activés" else "Enregistrement et remplissage désactivés")
+        toast(if (settings.passwords_enabled) t("Enregistrement et remplissage activés") else t("Enregistrement et remplissage désactivés"))
     }
 
     fun addPasswordManually(url: String, username: String, password: String): Boolean {
         val o = PasswordStore.originOf(url)
         if (o.isEmpty()) {
-            toast("Adresse de site invalide (http:// ou https://)")
+            toast(t("Adresse de site invalide (http:// ou https://)"))
             return false
         }
         if (password.isEmpty()) {
-            toast("Mot de passe vide")
+            toast(t("Mot de passe vide"))
             return false
         }
         ensurePasswordsLoaded()
         passwordStore.upsert(o, username.trim(), password, title = o.substringAfter("://").substringBefore("/"))
         passwordStore.save()
         refreshPasswords()
-        toast("Identifiant enregistré")
+        toast(t("Identifiant enregistré"))
         return true
     }
 
@@ -3529,7 +3524,7 @@ class BrowserController(val activity: Activity) {
         passwordStore.delete(guid)
         passwordStore.save()
         refreshPasswords()
-        toast("Identifiant supprimé")
+        toast(t("Identifiant supprimé"))
     }
 
     fun deleteAllPasswords() {
@@ -3537,19 +3532,19 @@ class BrowserController(val activity: Activity) {
         passwordStore.deleteAll()
         passwordStore.save()
         refreshPasswords()
-        toast("Mots de passe supprimés")
+        toast(t("Mots de passe supprimés"))
     }
 
     fun copyPasswordUsername(guid: String) {
         ensurePasswordsLoaded()
         val x = passwordStore.get(guid) ?: return
-        copyToClipboard("Identifiant", x.username)
+        copyToClipboard(t("Identifiant"), x.username)
     }
 
     fun copyPasswordValue(guid: String) {
         ensurePasswordsLoaded()
         val x = passwordStore.get(guid) ?: return
-        copyToClipboard("Mot de passe", x.password)
+        copyToClipboard(t("Mot de passe"), x.password)
         passwordStore.markUsed(guid)
         passwordStore.save()
     }
@@ -3563,7 +3558,7 @@ class BrowserController(val activity: Activity) {
             toast(res.summaryFr())
             res
         } catch (e: Exception) {
-            toast("Import impossible : ${e.message ?: "CSV invalide"}")
+            toast(t("Import impossible : {0}", e.message ?: t("CSV invalide")))
             null
         }
     }
@@ -3651,7 +3646,7 @@ class BrowserController(val activity: Activity) {
         if (never) {
             passwordStore.addNever(prompt.origin)
             passwordStore.save()
-            toast("Site ajouté aux sites jamais enregistrés")
+            toast(t("Site ajouté aux sites jamais enregistrés"))
             return
         }
         if (!save) return
@@ -3661,7 +3656,7 @@ class BrowserController(val activity: Activity) {
         )
         passwordStore.save()
         refreshPasswords()
-        toast(if (prompt.isUpdate) "Mot de passe mis à jour" else "Mot de passe enregistré")
+        toast(if (prompt.isUpdate) t("Mot de passe mis à jour") else t("Mot de passe enregistré"))
     }
 
     private fun siteForTab(tabId: Long): String {
@@ -3701,45 +3696,45 @@ class BrowserController(val activity: Activity) {
             if (identityStore.activeIdentity() == null &&
                 method in setOf("getPublicKey", "signEvent", "nip04.encrypt", "nip04.decrypt")
             ) {
-                throw IllegalStateException("Mode anonyme : aucun profil Nostr partagé")
+                throw IllegalStateException(t("Mode anonyme : aucun profil Nostr partagé"))
             }
             val payload: String = when (method) {
                 "getPublicKey" -> {
                     val ident = identityStore.activeIdentity()
                     if (ident == null || ident.pubkeyHex.isEmpty()) {
-                        throw IllegalStateException("Aucune identité Nostr configurée")
+                        throw IllegalStateException(t("Aucune identité Nostr configurée"))
                     }
                     val canRemember = Nip07Script.canRemember(site, null, "", emptyList())
                     val ok = site == "pb" || askNip07(
                         site,
-                        "connaître votre identité Nostr (clé publique)",
-                        "Le site pourra reconnaître votre profil Nostr d'une visite à l'autre.",
+                        t("connaître votre identité Nostr (clé publique)"),
+                        t("Le site pourra reconnaître votre profil Nostr d'une visite à l'autre."),
                         allowAlways = canRemember,
                     )
-                    if (!ok) throw IllegalStateException("Refusé par l’utilisateur")
+                    if (!ok) throw IllegalStateException(t("Refusé par l’utilisateur"))
                     JSONObject.quote(ident.pubkeyHex)
                 }
 
                 "signEvent" -> {
                     val evJson = params.optJSONObject("event")
-                        ?: throw IllegalArgumentException("Événement Nostr invalide")
+                        ?: throw IllegalArgumentException(t("Événement Nostr invalide"))
                     val kind = if (evJson.has("kind")) evJson.optInt("kind", -1) else -1
-                    if (kind < 0) throw IllegalArgumentException("Événement Nostr invalide (kind)")
+                    if (kind < 0) throw IllegalArgumentException(t("Événement Nostr invalide (kind)"))
                     val content = evJson.optString("content", "")
                     val tags = parseTags(evJson.optJSONArray("tags"))
                     val sensitive = kind in Nip07Script.ALWAYS_CONFIRM_KINDS
                     val canRemember = Nip07Script.canRemember(site, kind, content, tags)
                     val excerpt = if (content.length > 400) content.take(400) + "…" else content
-                    val what = "signer en votre nom : " +
-                        (Nip07Script.KIND_LABELS[kind] ?: "un événement de type $kind")
+                    val what = t("signer en votre nom : ") +
+                        (Nip07Script.KIND_LABELS[kind] ?: t("un événement de type {0}", kind))
                     val detail = if (excerpt.isNotEmpty()) "Contenu : $excerpt" else ""
                     val ok = if (site == "pb" && !sensitive) true
                     else askNip07(site, what, detail, allowAlways = !sensitive && canRemember)
-                    if (!ok) throw IllegalStateException("Refusé par l’utilisateur")
+                    if (!ok) throw IllegalStateException(t("Refusé par l’utilisateur"))
                     val ident = identityStore.activeIdentity()
-                        ?: throw IllegalStateException("Aucune identité Nostr configurée")
+                        ?: throw IllegalStateException(t("Aucune identité Nostr configurée"))
                     val privHex = identityStore.privateKeyHex(ident.id)
-                        ?: throw IllegalStateException("Clé privée indisponible (identité en lecture seule)")
+                        ?: throw IllegalStateException(t("Clé privée indisponible (identité en lecture seule)"))
                     val evMap = LinkedHashMap<String, Any?>()
                     evMap["content"] = content
                     evMap["created_at"] = if (evJson.has("created_at")) evJson.optLong("created_at")
@@ -3764,14 +3759,14 @@ class BrowserController(val activity: Activity) {
                     val pubHex = Bech32.pubhexFromAny(params.optString("pubkey", ""))
                     val plaintext = params.optString("plaintext", "")
                     val ok = site == "pb" || askNip07(
-                        site, "chiffrer un message privé (NIP-04)", "",
+                        site, t("chiffrer un message privé (NIP-04)"), "",
                         allowAlways = Nip07Script.canRemember(site, null, "", emptyList()),
                     )
-                    if (!ok) throw IllegalStateException("Refusé par l’utilisateur")
+                    if (!ok) throw IllegalStateException(t("Refusé par l’utilisateur"))
                     val ident = identityStore.activeIdentity()
-                        ?: throw IllegalStateException("Aucune identité Nostr configurée")
+                        ?: throw IllegalStateException(t("Aucune identité Nostr configurée"))
                     val priv = identityStore.privateKeyHex(ident.id)
-                        ?: throw IllegalStateException("Clé privée indisponible")
+                        ?: throw IllegalStateException(t("Clé privée indisponible"))
                     JSONObject.quote(NostrCrypto.nip04Encrypt(priv, pubHex, plaintext))
                 }
 
@@ -3779,22 +3774,22 @@ class BrowserController(val activity: Activity) {
                     val pubHex = Bech32.pubhexFromAny(params.optString("pubkey", ""))
                     val ciphertext = params.optString("ciphertext", "")
                     val ok = site == "pb" || askNip07(
-                        site, "déchiffrer un message privé (NIP-04)", "",
+                        site, t("déchiffrer un message privé (NIP-04)"), "",
                         allowAlways = Nip07Script.canRemember(site, null, "", emptyList()),
                     )
-                    if (!ok) throw IllegalStateException("Refusé par l’utilisateur")
+                    if (!ok) throw IllegalStateException(t("Refusé par l’utilisateur"))
                     val ident = identityStore.activeIdentity()
-                        ?: throw IllegalStateException("Aucune identité Nostr configurée")
+                        ?: throw IllegalStateException(t("Aucune identité Nostr configurée"))
                     val priv = identityStore.privateKeyHex(ident.id)
-                        ?: throw IllegalStateException("Clé privée indisponible")
+                        ?: throw IllegalStateException(t("Clé privée indisponible"))
                     JSONObject.quote(NostrCrypto.nip04Decrypt(priv, pubHex, ciphertext))
                 }
 
-                else -> throw IllegalArgumentException("Méthode Nostr non supportée : $method")
+                else -> throw IllegalArgumentException(t("Méthode Nostr non supportée : {0}", method))
             }
             resolveNostr(tabId, id, ok = true, data = payload)
         } catch (e: Exception) {
-            if (id.isNotEmpty()) resolveNostr(tabId, id, ok = false, error = e.message ?: "Erreur Nostr")
+            if (id.isNotEmpty()) resolveNostr(tabId, id, ok = false, error = e.message ?: t("Erreur Nostr"))
         }
     }
 

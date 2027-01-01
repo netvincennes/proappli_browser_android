@@ -90,7 +90,7 @@ class AiSettings(private val file: File, private val seal: (String) -> String, p
         val d = a.toJson().put("key", if (a.key.isEmpty()) "" else seal(a.key))
         val tmp = File(file.path + ".tmp")
         tmp.writeText(d.toString(1), Charsets.UTF_8)
-        if (!tmp.renameTo(file)) throw IOException("Écriture des réglages impossible")
+        if (!tmp.renameTo(file)) throw IOException(t("Écriture des réglages impossible"))
     }
 
     fun forget() {
@@ -117,7 +117,7 @@ object AiClient {
     private fun isNear(host: String): Boolean = try {
         InetAddress.getAllByName(host.trim('[', ']')).let { l -> l.isNotEmpty() && l.all { isNear(it) } }
     } catch (_: UnknownHostException) {
-        throw AiException("Ce nom de serveur est introuvable. Essayez son adresse, par exemple 192.168.1.20.")
+        throw AiException(t("Ce nom de serveur est introuvable. Essayez son adresse, par exemple 192.168.1.20."))
     }
 
     /** « 192.168.1.20 » devient « http://192.168.1.20:11434 ». */
@@ -130,11 +130,11 @@ object AiClient {
         }
         val host = u?.host ?: ""
         if (u == null || host.isEmpty() || u.userInfo != null || u.query != null || u.fragment != null) {
-            throw AiException("Cette adresse n’est pas valable. Exemple : 192.168.1.20:11434")
+            throw AiException(t("Cette adresse n’est pas valable. Exemple : 192.168.1.20:11434"))
         }
         val scheme = u.scheme.lowercase()
         if (scheme == "http" && !isNear(host)) {
-            throw AiException("Ce serveur est sur Internet : son adresse doit commencer par https://, sinon vos textes circuleraient en clair.")
+            throw AiException(t("Ce serveur est sur Internet : son adresse doit commencer par https://, sinon vos textes circuleraient en clair."))
         }
         val port = if (u.port == -1 && scheme == "http") 11434 else u.port
         return "$scheme://$host${if (port == -1) "" else ":$port"}${(u.path ?: "").trimEnd('/').replace(Regex("/(v1|api)$"), "")}"
@@ -144,7 +144,7 @@ object AiClient {
 
     private fun call(url: String, key: String, body: JSONObject?, wait: Int, own: Boolean): HttpURLConnection {
         val u = URL(url)
-        if (u.protocol != "https" && !(own && isNear(u.host))) throw AiException("Adresse refusée : ce serveur n’est pas sur votre réseau.")
+        if (u.protocol != "https" && !(own && isNear(u.host))) throw AiException(t("Adresse refusée : ce serveur n’est pas sur votre réseau."))
         val c = (if (own) u.openConnection(Proxy.NO_PROXY) else u.openConnection()) as HttpURLConnection
         c.connectTimeout = 15_000
         c.readTimeout = wait
@@ -182,13 +182,13 @@ object AiClient {
         return Refused(
             code,
             if (own) {
-                if (code == 401 || code == 403) "Ce serveur demande une clé d’accès, ou refuse celle-ci." else "Le serveur d’IA a répondu : erreur $code. $why".trim()
+                if (code == 401 || code == 403) t("Ce serveur demande une clé d’accès, ou refuse celle-ci.") else t("Le serveur d’IA a répondu : erreur {0}. {1}", code, why).trim()
             } else {
                 when (code) {
-                    401 -> "OpenRouter refuse cette clé. Vérifiez-la, ou créez-en une autre."
-                    402 -> "Votre compte OpenRouter n’a plus assez de crédit."
-                    429 -> "Trop de demandes pour ce modèle. Attendez un peu, ou choisissez-en un autre."
-                    else -> "OpenRouter a répondu : erreur $code. $why".trim()
+                    401 -> t("OpenRouter refuse cette clé. Vérifiez-la, ou créez-en une autre.")
+                    402 -> t("Votre compte OpenRouter n’a plus assez de crédit.")
+                    429 -> t("Trop de demandes pour ce modèle. Attendez un peu, ou choisissez-en un autre.")
+                    else -> t("OpenRouter a répondu : erreur {0}. {1}", code, why).trim()
                 }
             },
         )
@@ -199,8 +199,8 @@ object AiClient {
         is AiException -> e
         is Refused -> AiException(e.message ?: "")
         else -> AiException(
-            if (own) "Le serveur d’IA ne répond pas. Vérifiez qu’il est allumé, que l’appareil est sur le même réseau, et qu’Ollama accepte le réseau (OLLAMA_HOST=0.0.0.0)."
-            else "OpenRouter ne répond pas. Vérifiez votre connexion Internet.",
+            if (own) t("Le serveur d’IA ne répond pas. Vérifiez qu’il est allumé, que l’appareil est sur le même réseau, et qu’Ollama accepte le réseau (OLLAMA_HOST=0.0.0.0).")
+            else t("OpenRouter ne répond pas. Vérifiez votre connexion Internet."),
         )
     }
 
@@ -256,7 +256,7 @@ object AiClient {
     }
 
     fun checkKey(key: String) {
-        if (!Regex("sk-or-[\\w-]{10,200}").matches(key)) throw AiException("Une clé OpenRouter commence par « sk-or- ». Copiez-la en entier.")
+        if (!Regex("sk-or-[\\w-]{10,200}").matches(key)) throw AiException(t("Une clé OpenRouter commence par « sk-or- ». Copiez-la en entier."))
         try {
             get("$API/key", key, false)
         } catch (e: Exception) {
@@ -330,7 +330,7 @@ object AiClient {
         }
         if (row.isEmpty()) return null
         val d = JSONObject(row)
-        d.opt("error")?.takeIf { it != JSONObject.NULL }?.let { throw AiException("L’IA a répondu : " + (if (it is JSONObject) it.optString("message") else it.toString()).take(200)) }
+        d.opt("error")?.takeIf { it != JSONObject.NULL }?.let { throw AiException(t("L’IA a répondu : ") + (if (it is JSONObject) it.optString("message") else it.toString()).take(200)) }
         val part = if (kind == "ollama") d.optJSONObject("message") else d.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta")
         return if (part == null || part.isNull("content")) null else part.optString("content")
     }
@@ -348,12 +348,12 @@ object AiClient {
             val c = call(url, a.key, request(a, messages, predict), 600_000, own)
             stop.connection = c
             try {
-                if (stop.stopped) throw AiException("Arrêté.")
+                if (stop.stopped) throw AiException(t("Arrêté."))
                 if (c.responseCode != 200) throw refused(c, own)
                 c.inputStream.bufferedReader(Charsets.UTF_8).use { r ->
                     while (true) {
                         val line = r.readLine() ?: break
-                        if (stop.stopped) throw AiException("Arrêté.")
+                        if (stop.stopped) throw AiException(t("Arrêté."))
                         out.append(piece(line, a.kind) ?: continue)
                         val now = System.currentTimeMillis()
                         if (now - last > 300) {
@@ -367,9 +367,9 @@ object AiClient {
                 c.disconnect()
             }
         } catch (e: Exception) {
-            throw if (stop.stopped) AiException("Arrêté.") else explain(e, own)
+            throw if (stop.stopped) AiException(t("Arrêté.")) else explain(e, own)
         }
-        return clean(out.toString()).ifEmpty { throw AiException("L’IA n’a rien répondu. Réessayez, ou choisissez un autre modèle.") }
+        return clean(out.toString()).ifEmpty { throw AiException(t("L’IA n’a rien répondu. Réessayez, ou choisissez un autre modèle.")) }
     }
 
     private fun clean(s: String) = s.replace(Regex("(?s)<think>.*?(</think>|$)"), "").trim()
@@ -462,10 +462,7 @@ class BookIndex(content: BookContent) {
     companion object {
         const val CHUNK = 900
         const val PIECES = 12
-        private val EMPTY = ("alors avec avoir cela cette ceux comme comment dans depuis donc elle elles entre est etait etre fait font leur leurs livre mais meme moins " +
-            "nous notre parle parler plus pour pourquoi quand quel quelle quelles quels quoi sans sera ses son sont sur tous tout toute toutes une vous votre " +
-            "les des aux par pas que qui ces mes tes ton " +
-            "about does from have into that the their them there these they this was were what when where which who whom why will with would book and for are how").split(' ').toSet()
+        private val EMPTY = ("alors avec avoir cela cette ceux comme comment dans depuis donc elle elles entre est etait etre fait font leur leurs livre mais meme moins nous notre parle parler plus pour pourquoi quand quel quelle quelles quels quoi sans sera ses son sont sur tous tout toute toutes une vous votre les des aux par pas que qui ces mes tes ton about does from have into that the their them there these they this was were what when where which who whom why will with would book and for are how").split(' ').toSet()
 
         /** Mots utiles, sans accents, coupés pour rapprocher « pommier » et « pommiers ». */
         fun stems(s: String): List<String> =
@@ -509,7 +506,7 @@ class BookTalks(private val file: File) {
         val tmp = File(file.path + ".tmp")
         file.parentFile?.mkdirs()
         tmp.writeText(d.toString(), Charsets.UTF_8)
-        if (!tmp.renameTo(file)) throw IOException("Écriture impossible")
+        if (!tmp.renameTo(file)) throw IOException(t("Écriture impossible"))
     }
 }
 
@@ -541,8 +538,7 @@ object BookAi {
         val rows = index.search(question, a.room, extra)
         val msgs = ArrayList<Pair<String, String>>()
         msgs.add(
-            "system" to "Tu réponds dans la langue de la question, simplement et brièvement, sur le livre « $title ». $RULE Chaque passage commence par son numéro entre crochets. " +
-                "Après chaque information, écris le numéro du passage d’où elle vient, par exemple [1] ou [2][3]. Si la réponse n’est pas dans les passages, dis-le clairement.",
+            "system" to "Tu réponds dans la langue de la question, simplement et brièvement, sur le livre « $title ». $RULE Chaque passage commence par son numéro entre crochets. Après chaque information, écris le numéro du passage d’où elle vient, par exemple [1] ou [2][3]. Si la réponse n’est pas dans les passages, dis-le clairement.",
         )
         before.takeLast(2).forEach {
             msgs.add("user" to it.question.take(300))
@@ -567,7 +563,7 @@ object BookAi {
 
     fun summary(a: AiAccount, title: String, index: BookIndex, stop: AiStop, onStep: (Int, Int) -> Unit, onText: (String) -> Unit): AiTurn {
         val (parts, read) = index.pieces(a.room)
-        val system = "Tu résumes le livre « $title » en français simple. $RULE"
+        val system = "Tu résumes le livre « $title » en ${I18n.locale.getDisplayLanguage(java.util.Locale.FRENCH)} simple. $RULE"
         val shape = "Écris un résumé clair : d’abord l’essentiel en trois phrases, puis les idées ou événements importants dans l’ordre du livre, en liste. Pas de titre."
         val answer = if (parts.size == 1) {
             onStep(1, 1)
@@ -587,6 +583,6 @@ object BookAi {
                 stop, 1500, onText,
             )
         }
-        return AiTurn("Résumé du livre", answer + if (read < 100) "\n\nLe livre est très long : l’IA en a lu $read %, répartis partout." else "")
+        return AiTurn(t("Résumé du livre"), answer + if (read < 100) t("\n\nLe livre est très long : l’IA en a lu {0} %, répartis partout.", read) else "")
     }
 }

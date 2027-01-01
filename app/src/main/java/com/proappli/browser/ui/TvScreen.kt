@@ -1,5 +1,6 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.t
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.view.SurfaceView
@@ -91,18 +92,18 @@ fun TvScreen(controller: BrowserController) {
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
             item(key = "tete") {
                 Column {
-                    Text("TV en direct", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp).semantics { heading() })
+                    Text(t("TV en direct"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp).semantics { heading() })
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { choose = true }, modifier = Modifier.named("Pays ou liste : ${tv.sourceLabel()}. Changer")) { Text(tv.sourceLabel()) }
-                        OutlinedButton(onClick = { tv.tonight = !tv.tonight }) { Text(if (tv.tonight) "Voir maintenant" else "Voir ce soir") }
+                        Button(onClick = { choose = true }, modifier = Modifier.named(t("Pays ou liste : {0}. Changer", tv.sourceLabel()))) { Text(tv.sourceLabel()) }
+                        OutlinedButton(onClick = { tv.tonight = !tv.tonight }) { Text(if (tv.tonight) t("Voir maintenant") else t("Voir ce soir")) }
                     }
                     OutlinedTextField(
                         value = tv.query, onValueChange = { tv.search(it.take(60)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Chercher : chaîne, émission, thème") },
+                        label = { Text(t("Chercher : chaîne, émission, thème")) },
                     )
                     Text(tv.status, style = MaterialTheme.typography.bodySmall)
                     if (tv.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
-                    if (list.isEmpty() && tv.query.isNotBlank() && !tv.busy) Text("Aucune chaîne trouvée.", Modifier.padding(vertical = 12.dp))
+                    if (list.isEmpty() && tv.query.isNotBlank() && !tv.busy) Text(t("Aucune chaîne trouvée."), Modifier.padding(vertical = 12.dp))
                 }
             }
             items(list, key = { it.key }) { c -> ChannelRow(tv, c, private) }
@@ -129,16 +130,16 @@ private fun ChannelRow(tv: TvController, c: TvChannel, private: Boolean) {
             } else if (c.group.isNotEmpty() && c.group != "TNT") {
                 Text(c.group.replace(";", ", "), style = MaterialTheme.typography.bodySmall)
             }
-            if (next != null) Text("Puis ${hour(next.start)} · ${next.title}", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (c.geo) Text("réservée à certains pays", style = MaterialTheme.typography.bodySmall)
-            if (tv.works[c.key] == false) Text("ne répond pas", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            if (next != null) Text(t("Puis {0} · {1}", hour(next.start), next.title), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (c.geo) Text(t("réservée à certains pays"), style = MaterialTheme.typography.bodySmall)
+            if (tv.works[c.key] == false) Text(t("ne répond pas"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
-        TextButton(onClick = { tv.toggleFavorite(c, private) }, modifier = Modifier.named((if (fav) "Retirer des favoris : " else "Ajouter aux favoris : ") + c.name)) {
+        TextButton(onClick = { tv.toggleFavorite(c, private) }, modifier = Modifier.named((if (fav) t("Retirer des favoris : ") else t("Ajouter aux favoris : ")) + c.name)) {
             Text(if (fav) "★" else "☆", fontSize = 20.sp)
         }
         Button(onClick = { tv.play(c) }, modifier = Modifier.named("Regarder ${c.name}")) { Text("▶") }
     }
-    if (tv.source == "mine" && !private) TextButton(onClick = { tv.remove(c) }, modifier = Modifier.named("Retirer ${c.name}")) { Text("Retirer") }
+    if (tv.source == "mine" && !private) TextButton(onClick = { tv.remove(c) }, modifier = Modifier.named(t("Retirer {0}", c.name))) { Text(t("Retirer")) }
     HorizontalDivider()
 }
 
@@ -162,7 +163,7 @@ private fun Video(tv: TvController, modifier: Modifier) {
     val p = tv.player
     key(p) {
         if (p != null) AndroidView(
-            factory = { SurfaceView(it).apply { keepScreenOn = true; contentDescription = "Image de la télévision" } },
+            factory = { SurfaceView(it).apply { keepScreenOn = true; contentDescription = t("Image de la télévision") } },
             update = { p.setVideoSurfaceView(it) },
             onRelease = { p.clearVideoSurfaceView(it) },
             modifier = modifier,
@@ -183,11 +184,11 @@ private fun SmallPlayer(controller: BrowserController, tv: TvController) {
         )
         Text(tv.playStatus, color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 12.dp).semantics { liveRegion = LiveRegionMode.Polite })
         FlowRow(Modifier.padding(horizontal = 6.dp)) {
-            TextButton(onClick = { controller.enterImmersive() }) { Text("Plein écran", color = Color.White) }
-            TextButton(onClick = { tv.zap(-1) }, modifier = Modifier.named("Chaîne précédente")) { Text("◀ Chaîne", color = Color.White) }
-            TextButton(onClick = { tv.zap(1) }, modifier = Modifier.named("Chaîne suivante")) { Text("Chaîne ▶", color = Color.White) }
-            TextButton(onClick = { tv.toggleMute() }) { Text(if (tv.muted) "Remettre le son" else "Couper le son", color = Color.White) }
-            TextButton(onClick = { tv.stop() }) { Text("Fermer", color = Color.White) }
+            TextButton(onClick = { controller.enterImmersive() }) { Text(t("Plein écran"), color = Color.White) }
+            TextButton(onClick = { tv.zap(-1) }, modifier = Modifier.named(t("Chaîne précédente"))) { Text(t("◀ Chaîne"), color = Color.White) }
+            TextButton(onClick = { tv.zap(1) }, modifier = Modifier.named(t("Chaîne suivante"))) { Text(t("Chaîne ▶"), color = Color.White) }
+            TextButton(onClick = { tv.toggleMute() }) { Text(if (tv.muted) t("Remettre le son") else t("Couper le son"), color = Color.White) }
+            TextButton(onClick = { tv.stop() }) { Text(t("Fermer"), color = Color.White) }
         }
     }
 }
@@ -202,13 +203,13 @@ private fun FullscreenTv(controller: BrowserController, tv: TvController) {
     var bar by remember { mutableStateOf(1) }        // boutons : cachés au bout de 5 s, un toucher les ramène
     LaunchedEffect(bar) { if (bar > 0) { delay(5000); bar = 0 } }
     Box(
-        Modifier.fillMaxSize().background(Color.Black).clickable(onClickLabel = "Afficher les boutons") { bar++ }, contentAlignment = Alignment.Center,
+        Modifier.fillMaxSize().background(Color.Black).clickable(onClickLabel = t("Afficher les boutons")) { bar++ }, contentAlignment = Alignment.Center,
     ) {
         Video(tv, Modifier.aspectRatio(tv.ratio.coerceIn(0.5f, 3f)))
         if (bar > 0) Row(Modifier.align(Alignment.TopEnd).padding(12.dp).background(Color(0xB0000000), RoundedCornerShape(12.dp))) {
-            TextButton(onClick = { bar++; tv.zap(-1) }, modifier = Modifier.named("Chaîne précédente")) { Text("◀ Chaîne", color = Color.White) }
-            TextButton(onClick = { bar++; tv.zap(1) }, modifier = Modifier.named("Chaîne suivante")) { Text("Chaîne ▶", color = Color.White) }
-            TextButton(onClick = { controller.exitImmersive() }) { Text("Quitter le plein écran", color = Color.White) }
+            TextButton(onClick = { bar++; tv.zap(-1) }, modifier = Modifier.named(t("Chaîne précédente"))) { Text(t("◀ Chaîne"), color = Color.White) }
+            TextButton(onClick = { bar++; tv.zap(1) }, modifier = Modifier.named(t("Chaîne suivante"))) { Text(t("Chaîne ▶"), color = Color.White) }
+            TextButton(onClick = { controller.exitImmersive() }) { Text(t("Quitter le plein écran"), color = Color.White) }
         }
         if (tv.playStatus != "En direct") Text(
             tv.playStatus, color = Color.White, modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp).semantics { liveRegion = LiveRegionMode.Polite },
@@ -223,10 +224,10 @@ private fun SourceDialog(tv: TvController, private: Boolean, close: () -> Unit) 
     val found = tv.sources.filter { want.isEmpty() || want in Iptv.plain(it.label) }
     AlertDialog(
         onDismissRequest = close,
-        title = { Text("Pays ou liste") },
+        title = { Text(t("Pays ou liste")) },
         text = {
             Column {
-                OutlinedTextField(value = q, onValueChange = { q = it }, label = { Text("Chercher un pays, une langue…") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = q, onValueChange = { q = it }, label = { Text(t("Chercher un pays, une langue…")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 LazyColumn(Modifier.heightIn(max = 420.dp)) {
                     found.groupBy { it.section }.forEach { (section, rows) ->
                         item { Text(section, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp).semantics { heading() }) }
@@ -239,7 +240,7 @@ private fun SourceDialog(tv: TvController, private: Boolean, close: () -> Unit) 
                 }
             }
         },
-        confirmButton = { TextButton(onClick = close) { Text("Fermer") } },
+        confirmButton = { TextButton(onClick = close) { Text(t("Fermer")) } },
     )
 }
 
@@ -249,21 +250,20 @@ private fun TvFooter(controller: BrowserController, tv: TvController, private: B
     var name by rememberSaveable { mutableStateOf("") }
     var url by rememberSaveable { mutableStateOf("") }
     Column(Modifier.padding(vertical = 16.dp)) {
-        if (tv.source.startsWith("l:") && !private) OutlinedButton(onClick = { tv.remove(null) }) { Text("Retirer cette liste") }
-        Text("Ajouter un flux ou une liste IPTV", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-        OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("Adresse (.m3u ou .m3u8)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nom (facultatif)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Button(onClick = { tv.add(name, url, private) { name = ""; url = "" } }, enabled = url.isNotBlank(), modifier = Modifier.padding(vertical = 6.dp)) { Text("Ajouter") }
-        Text("Autres sites", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        if (tv.source.startsWith("l:") && !private) OutlinedButton(onClick = { tv.remove(null) }) { Text(t("Retirer cette liste")) }
+        Text(t("Ajouter un flux ou une liste IPTV"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text(t("Adresse (.m3u ou .m3u8)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(t("Nom (facultatif)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Button(onClick = { tv.add(name, url, private) { name = ""; url = "" } }, enabled = url.isNotBlank(), modifier = Modifier.padding(vertical = 6.dp)) { Text(t("Ajouter")) }
+        Text(t("Autres sites"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Famelack" to "https://famelack.com/", "m3u-ip.tv" to "https://m3u-ip.tv/browser/", "Tunarr" to "https://tunarr.com/", "ErsatzTV" to "https://ersatztv.org/")
                 .forEach { (n, u) -> OutlinedButton(onClick = { controller.newTab(isPrivate = private, url = u) }) { Text(n) } }
         }
         Text(
-            "La télévision consomme beaucoup de données : préférez le Wi-Fi. Chaînes : listes publiques iptv-org, Free-TV et TVradioZap. " +
-                "Programme (France) : xmltvfr.fr. ProAppli n’héberge aucune chaîne.",
+            t("La télévision consomme beaucoup de données : préférez le Wi-Fi. Chaînes : listes publiques iptv-org, Free-TV et TVradioZap. Programme (France) : xmltvfr.fr. ProAppli n’héberge aucune chaîne."),
             style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 10.dp),
         )
-        OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) { Text("Retour à l'accueil") }
+        OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) { Text(t("Retour à l'accueil")) }
     }
 }

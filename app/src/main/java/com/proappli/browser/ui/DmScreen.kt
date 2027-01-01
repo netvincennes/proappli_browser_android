@@ -1,5 +1,6 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.t
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -61,10 +62,9 @@ fun DmScreen(controller: BrowserController) {
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Text("Messages privés", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(t("Messages privés"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(
-            "NIP-17 (chiffrement NIP-44) par défaut, repli NIP-04 avec les anciens clients. " +
-                "Les messages restent chiffrés de bout en bout ; synchronisation uniquement à la demande.",
+            t("NIP-17 (chiffrement NIP-44) par défaut, repli NIP-04 avec les anciens clients. Les messages restent chiffrés de bout en bout ; synchronisation uniquement à la demande."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -77,9 +77,9 @@ fun DmScreen(controller: BrowserController) {
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(Modifier.padding(12.dp)) {
-                    Text("Mode anonyme", style = MaterialTheme.typography.titleMedium)
+                    Text(t("Mode anonyme"), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Choisissez un profil avec l'avatar en haut à droite pour lire et envoyer des messages privés.",
+                        t("Choisissez un profil avec l'avatar en haut à droite pour lire et envoyer des messages privés."),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -90,16 +90,16 @@ fun DmScreen(controller: BrowserController) {
                     onClick = { controller.syncDms() },
                     enabled = !controller.dmLoading && controller.identityCanSign(active),
                     modifier = Modifier.weight(1f),
-                ) { Text(if (controller.dmLoading) "Synchronisation…" else "Synchroniser") }
+                ) { Text(if (controller.dmLoading) t("Synchronisation…") else "Synchroniser") }
                 OutlinedButton(
                     onClick = { controller.openInternal(controller.activeTabId, "pb://contacts") },
                     modifier = Modifier.weight(1f),
-                ) { Text("Contacts") }
+                ) { Text(t("Contacts")) }
             }
             if (!controller.identityCanSign(active)) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Profil « ${active.label} » en lecture seule : lecture seule, envoi impossible.",
+                    t("Profil « {0} » en lecture seule : lecture seule, envoi impossible.", active.label),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -111,10 +111,10 @@ fun DmScreen(controller: BrowserController) {
             Spacer(Modifier.height(12.dp))
 
             if (selected == null) {
-                Text("Conversations", style = MaterialTheme.typography.titleMedium)
+                Text(t("Conversations"), style = MaterialTheme.typography.titleMedium)
                 if (controller.dmPeers.isEmpty()) {
                     Text(
-                        "Aucune conversation. Touchez Synchroniser, ou écrivez à quelqu'un ci-dessous.",
+                        t("Aucune conversation. Touchez Synchroniser, ou écrivez à quelqu'un ci-dessous."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -149,7 +149,7 @@ fun DmScreen(controller: BrowserController) {
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                Text("Nouvelle conversation", style = MaterialTheme.typography.titleMedium)
+                Text(t("Nouvelle conversation"), style = MaterialTheme.typography.titleMedium)
                 AddressField(controller, newPeer) { newPeer = it }
                 Spacer(Modifier.height(6.dp))
                 Button(
@@ -159,12 +159,12 @@ fun DmScreen(controller: BrowserController) {
                     },
                     enabled = newPeer.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Ouvrir la conversation") }
+                ) { Text(t("Ouvrir la conversation")) }
                 Spacer(Modifier.height(16.dp))
                 MyAddresses(controller)
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { controller.selectDmPeer(null) }) { Text("← Conversations") }
+                    TextButton(onClick = { controller.selectDmPeer(null) }) { Text(t("← Conversations")) }
                     Column(Modifier.weight(1f)) {
                         Text(controller.labelFor(selected), fontWeight = FontWeight.SemiBold)
                         Text(
@@ -178,7 +178,7 @@ fun DmScreen(controller: BrowserController) {
                 Spacer(Modifier.height(8.dp))
                 if (controller.dmMessages.isEmpty()) {
                     Text(
-                        "Aucun message enregistré avec ce contact. Touchez Synchroniser pour récupérer les messages des relais.",
+                        t("Aucun message enregistré avec ce contact. Touchez Synchroniser pour récupérer les messages des relais."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -198,7 +198,7 @@ fun DmScreen(controller: BrowserController) {
                                     SelectionContainer { Text(msg.content, style = MaterialTheme.typography.bodyMedium) }
                                     Text(
                                         formatFeedTime(msg.createdAt) + " · " + msg.kind +
-                                            (if (msg.ok) "" else " · non envoyé"),
+                                            (if (msg.ok) "" else t(" · non envoyé")),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -211,7 +211,7 @@ fun DmScreen(controller: BrowserController) {
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it.take(4000) },
-                    placeholder = { Text("Votre message…") },
+                    placeholder = { Text(t("Votre message…")) },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2,
                     maxLines = 5,
@@ -222,19 +222,18 @@ fun DmScreen(controller: BrowserController) {
                         onClick = { imagePicker.launch("image/*") },
                         enabled = !controller.dmSending && controller.identityCanSign(active),
                         modifier = Modifier.weight(1f),
-                    ) { Text("📷 Image") }
+                    ) { Text(t("📷 Image")) }
                     Button(
                         onClick = {
                             if (controller.sendDm(selected, text)) text = ""
                         },
                         enabled = text.isNotBlank() && !controller.dmSending && controller.identityCanSign(active),
                         modifier = Modifier.weight(1f),
-                    ) { Text(if (controller.dmSending) "Envoi…" else "Envoyer") }
+                    ) { Text(if (controller.dmSending) t("Envoi…") else t("Envoyer")) }
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Image : réduite à 300 px max et envoyée sur Blossom (${controller.settings.blossom_server_url}) " +
-                        "avec votre clé Nostr ; le lien public est ajouté au message.",
+                    t("Image : réduite à 300 px max et envoyée sur Blossom ({0}) avec votre clé Nostr ; le lien public est ajouté au message.", controller.settings.blossom_server_url),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -243,7 +242,7 @@ fun DmScreen(controller: BrowserController) {
 
         Spacer(Modifier.height(16.dp))
         OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) {
-            Text("Retour à l'accueil")
+            Text(t("Retour à l'accueil"))
         }
     }
 }

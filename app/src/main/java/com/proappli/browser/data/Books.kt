@@ -167,7 +167,7 @@ object BookReader {
         while (true) {
             val n = input.read(b)
             if (n < 0) return out.toByteArray()
-            if (out.size() + n > limit) throw BookException("Fichier trop gros.")
+            if (out.size() + n > limit) throw BookException(t("Fichier trop gros."))
             out.write(b, 0, n)
         }
     }
@@ -194,17 +194,17 @@ object BookReader {
     fun isZip(file: File): Boolean = file.length() > 4 && file.inputStream().use { it.read() == 'P'.code && it.read() == 'K'.code }
 
     fun open(file: File, title: String = ""): BookContent {
-        if (file.length() > MAX_BOOK) throw BookException("Fichier trop gros.")
+        if (file.length() > MAX_BOOK) throw BookException(t("Fichier trop gros."))
         if (isZip(file)) return openEpub(file)
         val text = decode(file.readBytes())
-        if (text.count { it == '\u0000' } > 0) throw BookException("Ce fichier n’est ni un EPUB ni un texte.")
+        if (text.count { it == '\u0000' } > 0) throw BookException(t("Ce fichier n’est ni un EPUB ni un texte."))
         return plain(text, title)
     }
 
     fun plain(raw: String, title: String): BookContent {
         val text = raw.replace("\r\n", "\n").replace('\r', '\n')
         val blocks = text.split(Regex("\\n[ \\t]*\\n")).map { it.trim('\n') }.filter { it.isNotBlank() }
-        if (blocks.isEmpty()) throw BookException("Ce fichier est vide.")
+        if (blocks.isEmpty()) throw BookException(t("Ce fichier est vide."))
         val chapters = ArrayList<BookChapter>()
         var cur = ArrayList<BookPara>()
         var size = 0
@@ -228,20 +228,20 @@ object BookReader {
                 val e = zip.getEntry(name) ?: return null
                 val data = zip.getInputStream(e).use { readLimited(it, MAX_PART) }
                 total += data.size
-                if (total > MAX_TOTAL) throw BookException("Ce livre est trop gros.")
+                if (total > MAX_TOTAL) throw BookException(t("Ce livre est trop gros."))
                 return data
             }
             read("META-INF/encryption.xml")?.let { enc ->
                 for ((name, a, _) in xmlTags(decode(enc))) {
                     val algo = a["algorithm"] ?: ""
                     if (name == "encryptionmethod" && "embedding" !in algo && "font" !in algo.lowercase() && "/RC" !in algo) {
-                        throw BookException("Ce livre est protégé par un verrou numérique (DRM) : il ne peut pas être lu ici.")
+                        throw BookException(t("Ce livre est protégé par un verrou numérique (DRM) : il ne peut pas être lu ici."))
                     }
                 }
             }
-            val opfPath = xmlTags(decode(read("META-INF/container.xml") ?: throw BookException("Ce fichier n’est pas un livre EPUB.")))
-                .firstOrNull { it.first == "rootfile" }?.second?.get("full-path") ?: throw BookException("EPUB abîmé.")
-            val opf = xmlTags(decode(read(opfPath) ?: throw BookException("EPUB abîmé.")))
+            val opfPath = xmlTags(decode(read("META-INF/container.xml") ?: throw BookException(t("Ce fichier n’est pas un livre EPUB."))))
+                .firstOrNull { it.first == "rootfile" }?.second?.get("full-path") ?: throw BookException(t("EPUB abîmé."))
+            val opf = xmlTags(decode(read(opfPath) ?: throw BookException(t("EPUB abîmé."))))
             val folder = opfPath.substringBeforeLast('/', "")
             fun meta(n: String) = opf.firstOrNull { it.first == n && it.third.isNotEmpty() }?.third?.replace(Regex("\\s+"), " ") ?: ""
             val items = opf.filter { it.first == "item" }.associate { (it.second["id"] ?: "") to it.second }
@@ -259,11 +259,11 @@ object BookReader {
                 small = ArrayList()
             }
             if (small.isNotEmpty()) chapters.add(chapter(small, chapters.size))
-            if (chapters.isEmpty()) throw BookException("Ce livre ne contient pas de texte lisible.")
+            if (chapters.isEmpty()) throw BookException(t("Ce livre ne contient pas de texte lisible."))
             BookContent(meta("title"), meta("creator"), meta("language").take(2).lowercase(), chapters)
         }
     } catch (e: java.util.zip.ZipException) {
-        throw BookException("Ce fichier EPUB est abîmé.")
+        throw BookException(t("Ce fichier EPUB est abîmé."))
     }
 
     private fun chapter(paras: List<BookPara>, n: Int): BookChapter {
@@ -308,7 +308,7 @@ class BooksStore(private val dir: File) {
         if (!root.has("prefs")) root.put("prefs", JSONObject())
         val tmp = File(dir, "library.tmp")
         tmp.writeText(root.toString(1), Charsets.UTF_8)
-        if (!tmp.renameTo(path)) throw java.io.IOException("Écriture de la bibliothèque impossible")
+        if (!tmp.renameTo(path)) throw java.io.IOException(t("Écriture de la bibliothèque impossible"))
     }
 
     var textSize: Int
@@ -334,7 +334,7 @@ class BooksStore(private val dir: File) {
             items.firstOrNull { it.json.optString("sha256") == sha && it.file.isNotEmpty() }?.let { return it }
             val item = findRef(info?.ref ?: "") ?: newItem().also { items.add(it) }
             val stored = item.id + if (BookReader.isZip(tmp)) ".epub" else ".txt"
-            if (!tmp.renameTo(File(dir, stored))) throw java.io.IOException("Enregistrement du livre impossible")
+            if (!tmp.renameTo(File(dir, stored))) throw java.io.IOException(t("Enregistrement du livre impossible"))
             item.json.put("file", stored).put("sha256", sha).put("size", data.size).put("chapters", book.chapters.size)
                 .put("title", book.title.ifEmpty { info?.title ?: name }).put("author", book.author.ifEmpty { info?.author ?: "" })
                 .put("lang", book.lang.ifEmpty { info?.lang ?: "" })
@@ -410,7 +410,7 @@ class BooksStore(private val dir: File) {
             if (f.path in mine || f.path in refused) continue
             val data = if (f.size > BookReader.MAX_BOOK) null else folder.tree.read(f.path, BookReader.MAX_BOOK)
             try {
-                val item = addFile(data ?: throw BookException("illisible"), f.name.substringBeforeLast('.'))
+                val item = addFile(data ?: throw BookException(t("illisible")), f.name.substringBeforeLast('.'))
                 if (item.json.optString("path").isEmpty()) {
                     item.json.put("path", f.path)
                     save()
@@ -459,7 +459,7 @@ object BookSearch {
     fun get(address: String, limit: Int = 8 * 1024 * 1024, headers: Map<String, String> = emptyMap()): ByteArray {
         var url = address
         repeat(6) {
-            if (!url.startsWith("https://")) throw BookException("Adresse refusée.")
+            if (!url.startsWith("https://")) throw BookException(t("Adresse refusée."))
             val c = URL(url).openConnection() as HttpURLConnection
             try {
                 c.connectTimeout = 15_000
@@ -470,17 +470,17 @@ object BookSearch {
                 val code = c.responseCode
                 if (code in 300..399) {
                     // Gutenberg renvoie parfois vers http:// : on reste en https.
-                    url = URL(URL(url), c.getHeaderField("Location") ?: throw BookException("Réponse invalide.")).toString()
+                    url = URL(URL(url), c.getHeaderField("Location") ?: throw BookException(t("Réponse invalide."))).toString()
                         .replaceFirst(Regex("^http://"), "https://")
                     return@repeat
                 }
-                if (code != 200) throw BookException("Le site a répondu $code.")
+                if (code != 200) throw BookException(t("Le site a répondu {0}.", code))
                 return c.inputStream.use { BookReader.readLimited(it, limit) }
             } finally {
                 c.disconnect()
             }
         }
-        throw BookException("Trop de redirections.")
+        throw BookException(t("Trop de redirections."))
     }
 
     fun parseGutenberg(xml: String, lang: String): List<BookResult> =
@@ -554,7 +554,7 @@ object BookSearch {
                 } catch (_: BookException) {
                 }
             }
-            throw BookException("Pas de version EPUB pour ce livre (c’est peut-être un livre audio).")
+            throw BookException(t("Pas de version EPUB pour ce livre (c’est peut-être un livre audio)."))
         }
         val d = JSONObject(BookReader.decode(get("https://archive.org/metadata/" + enc(id))))
         val files = d.optJSONArray("files") ?: JSONArray()
@@ -562,7 +562,7 @@ object BookSearch {
         val name = if (restricted) null else (0 until files.length()).mapNotNull { files.optJSONObject(it) }
             .filter { !it.optString("private").equals("true", true) }.map { it.optString("name") }
             .firstOrNull { n -> n.lowercase().let { it.endsWith(".epub") && "lcp" !in it && "_encrypted" !in it } }
-        if (name == null) throw BookException("Pas de fichier EPUB libre pour ce livre.")
+        if (name == null) throw BookException(t("Pas de fichier EPUB libre pour ce livre."))
         return get("https://archive.org/download/${enc(id)}/${enc(name)}", BookReader.MAX_BOOK)
     }
 

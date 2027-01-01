@@ -1,5 +1,7 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.I18n
+import com.proappli.browser.data.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,12 +59,10 @@ fun DnsScreen(controller: BrowserController) {
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Text("DNS sécurisé", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(t("DNS sécurisé"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(4.dp))
         Text(
-            "Les pages sont chargées par Android System WebView, qui utilise le DNS du système : " +
-                "Private Browser ne peut pas imposer son propre DNS site par site. Pour chiffrer et " +
-                "filtrer vos requêtes DNS, activez le DNS privé d'Android 9 ou plus.",
+            t("Les pages sont chargées par Android System WebView, qui utilise le DNS du système : Private Browser ne peut pas imposer son propre DNS site par site. Pour chiffrer et filtrer vos requêtes DNS, activez le DNS privé d'Android 9 ou plus."),
             style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(Modifier.height(12.dp))
@@ -73,55 +73,51 @@ fun DnsScreen(controller: BrowserController) {
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(12.dp)) {
-                Text("État actuel", style = MaterialTheme.typography.titleMedium)
+                Text(t("État actuel"), style = MaterialTheme.typography.titleMedium)
                 when {
                     !state.supported -> Text(
-                        "DNS privé indisponible : Android 9 (API 28) ou plus est requis ; le DNS du réseau est utilisé.",
+                        t("DNS privé indisponible : Android 9 (API 28) ou plus est requis ; le DNS du réseau est utilisé."),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     state.active -> {
                         val name = state.serverName
                         Text(
-                            "DNS privé actif : ${name ?: "fournisseur automatique"}",
+                            t("DNS privé actif : {0}", name ?: t("fournisseur automatique")),
                             color = MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         val known = name != null && DNS_LIST.any { it.host.equals(name, true) }
                         Text(
-                            if (known) "Ce serveur figure dans la liste ci-dessous."
-                            else if (name == null) "Mode automatique : Android choisit un résolveur du réseau."
-                            else "Vérifiez qu'il s'agit bien d'un DNS de confiance.",
+                            if (known) t("Ce serveur figure dans la liste ci-dessous.")
+                            else if (name == null) t("Mode automatique : Android choisit un résolveur du réseau.")
+                            else t("Vérifiez qu'il s'agit bien d'un DNS de confiance."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     else -> Text(
-                        "DNS privé non détecté : les requêtes utilisent le DNS de votre opérateur ou de votre Wi-Fi (souvent en clair).",
+                        t("DNS privé non détecté : les requêtes utilisent le DNS de votre opérateur ou de votre Wi-Fi (souvent en clair)."),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { refresh++ }, modifier = Modifier.weight(1f)) { Text("Actualiser") }
+                    OutlinedButton(onClick = { refresh++ }, modifier = Modifier.weight(1f)) { Text(t("Actualiser")) }
                     Button(onClick = { controller.openNetworkSettings() }, modifier = Modifier.weight(1f)) {
-                        Text("Réglages réseau")
+                        Text(t("Réglages réseau"))
                     }
                 }
             }
         }
 
         Spacer(Modifier.height(12.dp))
-        Text("Comment activer", style = MaterialTheme.typography.titleMedium)
+        Text(t("Comment activer"), style = MaterialTheme.typography.titleMedium)
         Text(
-            "1. Ouvrez Paramètres Android › Réseau et Internet › DNS privé " +
-                "(certains fabricants : Connexion et partage, ou Plus).\n" +
-                "2. Choisissez « Nom d'hôte du fournisseur DNS ».\n" +
-                "3. Copiez-collez un nom d'hôte de la liste ci-dessous, puis enregistrez.\n" +
-                "4. Revenez ici et touchez Actualiser : le DNS actif doit s'afficher.",
+            t("1. Ouvrez Paramètres Android › Réseau et Internet › DNS privé (certains fabricants : Connexion et partage, ou Plus).\n2. Choisissez « Nom d'hôte du fournisseur DNS ».\n3. Copiez-collez un nom d'hôte de la liste ci-dessous, puis enregistrez.\n4. Revenez ici et touchez Actualiser : le DNS actif doit s'afficher."),
             style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(Modifier.height(12.dp))
-        Text("DNS possibles", style = MaterialTheme.typography.titleMedium)
+        Text(t("DNS possibles"), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(4.dp))
         DNS_LIST.forEach { entry ->
             Surface(
@@ -137,26 +133,25 @@ fun DnsScreen(controller: BrowserController) {
                         Text(entry.name, fontWeight = FontWeight.Medium)
                         Text(entry.host, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                         Text(
-                            entry.note,
+                            I18n.text(entry.note),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Spacer(Modifier.padding(horizontal = 4.dp))
-                    Text("Copier", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+                    Text(t("Copier"), color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
                 }
             }
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            "Touchez une entrée pour copier le nom d'hôte. AdGuard, Cloudflare et Quad9 chiffrent le DNS " +
-                "(DoT/DoH) ; le filtrage dépend du serveur choisi.",
+            t("Touchez une entrée pour copier le nom d'hôte. AdGuard, Cloudflare et Quad9 chiffrent le DNS (DoT/DoH) ; le filtrage dépend du serveur choisi."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(16.dp))
         OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) {
-            Text("Retour à l'accueil")
+            Text(t("Retour à l'accueil"))
         }
     }
 }

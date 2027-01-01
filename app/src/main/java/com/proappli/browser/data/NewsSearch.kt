@@ -257,7 +257,7 @@ object NewsSearch {
                 else -> value.append(' ')
             }
         }
-        if (!isFeed) throw IOException("pas un flux RSS ou Atom")
+        if (!isFeed) throw IOException(t("pas un flux RSS ou Atom"))
         return rows
     }
 
@@ -267,8 +267,7 @@ object NewsSearch {
     private val WORD = Regex("$W+")
     private val MARKS = Regex("\\p{M}+")
     private const val ENDS = "(?:ien|ienne|ais|aise|ois|oise|al|ale|aux|ique|ier|iere|aire|ain|aine)s?"
-    private val STOP = ("le la les l un une des de du d au aux et ou en a dans sur pour par avec sans ce cet cette ces se s sa son ses qui que qu quoi dont est sont " +
-        "the a an of to in on for and or with by at from is are").split(' ').toSet()
+    private val STOP = ("le la les l un une des de du d au aux et ou en a dans sur pour par avec sans ce cet cette ces se s sa son ses qui que qu quoi dont est sont the a an of to in on for and or with by at from is are").split(' ').toSet()
 
     /** Minuscules, sans accents ni ligatures. */
     fun fold(s: String): String {
@@ -358,7 +357,7 @@ object NewsSearch {
                     if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
                     val out = ByteArrayOutputStream()
                     val buf = ByteArray(16_384)
-                    val input = r.body?.byteStream() ?: throw IOException("réponse vide")
+                    val input = r.body?.byteStream() ?: throw IOException(t("réponse vide"))
                     while (out.size() < MAX_BYTES) {
                         val n = input.read(buf)
                         if (n < 0) break
@@ -461,6 +460,6 @@ object NewsSearch {
         file.parentFile?.mkdirs()
         val tmp = File(file.parentFile, "news_search.tmp")
         tmp.writeText(o.toString(1), Charsets.UTF_8)
-        if (!tmp.renameTo(file)) throw IOException("choix non enregistrés")
+        if (!tmp.renameTo(file)) throw IOException(t("choix non enregistrés"))
     }
 }

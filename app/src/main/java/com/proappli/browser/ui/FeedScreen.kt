@@ -1,5 +1,6 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,10 +58,9 @@ fun FeedScreen(controller: BrowserController) {
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Text("Fil public Nostr", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(t("Fil public Nostr"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(
-            "Notes publiques (kind 1) lues sur les relais. Rien n'est chargé en arrière-plan : " +
-                "la synchronisation se fait à l'ouverture ou avec Rafraîchir.",
+            t("Notes publiques (kind 1) lues sur les relais. Rien n'est chargé en arrière-plan : la synchronisation se fait à l'ouverture ou avec Rafraîchir."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -70,11 +70,11 @@ fun FeedScreen(controller: BrowserController) {
                 onClick = { controller.refreshFeed(manual = true) },
                 enabled = !controller.feedLoading,
                 modifier = Modifier.weight(1f),
-            ) { Text(if (controller.feedLoading) "Chargement…" else "Rafraîchir") }
+            ) { Text(if (controller.feedLoading) t("Chargement…") else t("Rafraîchir")) }
             OutlinedButton(
                 onClick = { controller.openInternal(controller.activeTabId, "pb://contacts") },
                 modifier = Modifier.weight(1f),
-            ) { Text("Contacts") }
+            ) { Text(t("Contacts")) }
         }
         controller.feedStatus?.let {
             Spacer(Modifier.height(6.dp))
@@ -83,14 +83,14 @@ fun FeedScreen(controller: BrowserController) {
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (controller.feedMode == "discover") {
-                Button(onClick = { controller.switchFeedMode("discover") }, modifier = Modifier.weight(1f)) { Text("Découvrir") }
+                Button(onClick = { controller.switchFeedMode("discover") }, modifier = Modifier.weight(1f)) { Text(t("Découvrir")) }
             } else {
-                OutlinedButton(onClick = { controller.switchFeedMode("discover") }, modifier = Modifier.weight(1f)) { Text("Découvrir") }
+                OutlinedButton(onClick = { controller.switchFeedMode("discover") }, modifier = Modifier.weight(1f)) { Text(t("Découvrir")) }
             }
             if (controller.feedMode == "following") {
-                Button(onClick = { controller.switchFeedMode("following") }, modifier = Modifier.weight(1f)) { Text("Suivis (${controller.follows.size})") }
+                Button(onClick = { controller.switchFeedMode("following") }, modifier = Modifier.weight(1f)) { Text(t("Suivis ({0})", controller.follows.size)) }
             } else {
-                OutlinedButton(onClick = { controller.switchFeedMode("following") }, modifier = Modifier.weight(1f)) { Text("Suivis (${controller.follows.size})") }
+                OutlinedButton(onClick = { controller.switchFeedMode("following") }, modifier = Modifier.weight(1f)) { Text(t("Suivis ({0})", controller.follows.size)) }
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -101,22 +101,22 @@ fun FeedScreen(controller: BrowserController) {
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(12.dp)) {
-                Text("Écrire une note publique", style = MaterialTheme.typography.titleMedium)
+                Text(t("Écrire une note publique"), style = MaterialTheme.typography.titleMedium)
                 if (active == null) {
                     Text(
-                        "Mode anonyme : lecture seule. Choisissez un profil avec l'avatar en haut à droite pour publier.",
+                        t("Mode anonyme : lecture seule. Choisissez un profil avec l'avatar en haut à droite pour publier."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else if (!controller.identityCanSign(active)) {
                     Text(
-                        "Profil « ${active.label} » en lecture seule (clé privée indisponible) : publication impossible.",
+                        t("Profil « {0} » en lecture seule (clé privée indisponible) : publication impossible.", active.label),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
                 } else {
                     Text(
-                        "Publié en tant que ${active.label}",
+                        t("Publié en tant que {0}", active.label),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -124,7 +124,7 @@ fun FeedScreen(controller: BrowserController) {
                     OutlinedTextField(
                         value = draft,
                         onValueChange = { draft = it.take(5000) },
-                        placeholder = { Text("Quoi de neuf ?") },
+                        placeholder = { Text(t("Quoi de neuf ?")) },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 2,
                         maxLines = 6,
@@ -136,16 +136,16 @@ fun FeedScreen(controller: BrowserController) {
                         },
                         enabled = draft.isNotBlank() && !controller.feedPublishing,
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text(if (controller.feedPublishing) "Publication…" else "Publier") }
+                    ) { Text(if (controller.feedPublishing) t("Publication…") else t("Publier")) }
                 }
             }
         }
 
         Spacer(Modifier.height(16.dp))
-        Text("Notes", style = MaterialTheme.typography.titleMedium)
+        Text(t("Notes"), style = MaterialTheme.typography.titleMedium)
         if (controller.feedNotes.isEmpty()) {
             Text(
-                if (controller.feedLoading) "Chargement des notes…" else "Aucune note pour l'instant.",
+                if (controller.feedLoading) t("Chargement des notes…") else t("Aucune note pour l'instant."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -177,22 +177,22 @@ fun FeedScreen(controller: BrowserController) {
                         Text(note.content, style = MaterialTheme.typography.bodyMedium)
                     }
                     Row {
-                        TextButton(onClick = { zapTarget = note }) { Text("⚡ Zapper") }
+                        TextButton(onClick = { zapTarget = note }) { Text(t("⚡ Zapper")) }
                         val reacted = controller.reactedByMe[note.id] == true
                         val reactCount = controller.reactionCounts[note.id] ?: 0
                         TextButton(onClick = { controller.reactToNote(note) }) {
-                            Text((if (reacted) "❤️" else "🤍") + if (reactCount > 0) " $reactCount" else " Réagir")
+                            Text((if (reacted) "❤️" else "🤍") + if (reactCount > 0) " $reactCount" else t(" Réagir"))
                         }
-                        TextButton(onClick = { controller.repostNote(note) }) { Text("🔁 Republier") }
+                        TextButton(onClick = { controller.repostNote(note) }) { Text(t("🔁 Republier")) }
                     }
                     Row {
                         val following = controller.isFollowing(note.pubkey)
                         TextButton(onClick = {
                             controller.toggleFollow(note.pubkey, controller.labelFor(note.pubkey))
-                        }) { Text(if (following) "✓ Suivi" else "＋ Suivre") }
+                        }) { Text(if (following) t("✓ Suivi") else t("＋ Suivre")) }
                         TextButton(onClick = {
                             controller.addContact(controller.labelFor(note.pubkey), note.pubkey)
-                        }) { Text("＋ Contact") }
+                        }) { Text(t("＋ Contact")) }
                     }
                 }
                 HorizontalDivider()
@@ -201,7 +201,7 @@ fun FeedScreen(controller: BrowserController) {
 
         Spacer(Modifier.height(16.dp))
         OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) {
-            Text("Retour à l'accueil")
+            Text(t("Retour à l'accueil"))
         }
     }
 
@@ -210,12 +210,11 @@ fun FeedScreen(controller: BrowserController) {
         var zapComment by remember(note.id) { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { zapTarget = null },
-            title = { Text("Zapper ${controller.labelFor(note.pubkey)}") },
+            title = { Text(t("Zapper {0}", controller.labelFor(note.pubkey))) },
             text = {
                 Column {
                     Text(
-                        "Zap NIP-57 sur cette note : une demande signée par votre profil et une facture Lightning " +
-                            "seront préparées. L'adresse Lightning (lud16) vient du profil public de l'auteur.",
+                        t("Zap NIP-57 sur cette note : une demande signée par votre profil et une facture Lightning seront préparées. L'adresse Lightning (lud16) vient du profil public de l'auteur."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -223,7 +222,7 @@ fun FeedScreen(controller: BrowserController) {
                     OutlinedTextField(
                         value = zapAmount,
                         onValueChange = { zapAmount = it.filter { c -> c.isDigit() }.take(9) },
-                        label = { Text("Montant (sats)") },
+                        label = { Text(t("Montant (sats)")) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(),
@@ -231,7 +230,7 @@ fun FeedScreen(controller: BrowserController) {
                     OutlinedTextField(
                         value = zapComment,
                         onValueChange = { zapComment = it.take(280) },
-                        label = { Text("Message (facultatif)") },
+                        label = { Text(t("Message (facultatif)")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -245,10 +244,10 @@ fun FeedScreen(controller: BrowserController) {
                         zapTarget = null
                         controller.openInternal(controller.activeTabId, "pb://zaps")
                     },
-                ) { Text("Préparer le zap") }
+                ) { Text(t("Préparer le zap")) }
             },
             dismissButton = {
-                TextButton(onClick = { zapTarget = null }) { Text("Annuler") }
+                TextButton(onClick = { zapTarget = null }) { Text(t("Annuler")) }
             },
         )
     }
@@ -259,7 +258,7 @@ fun formatFeedTime(epochSec: Long): String {
     val now = System.currentTimeMillis() / 1000
     val diff = now - epochSec
     return when {
-        diff in 0..59 -> "à l'instant"
+        diff in 0..59 -> t("à l'instant")
         diff in 60..3599 -> "${diff / 60} min"
         diff in 3600..86399 -> "${diff / 3600} h"
         else -> SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(epochSec * 1000))

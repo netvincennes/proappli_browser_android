@@ -36,11 +36,11 @@ object Zaps {
     fun lud16ToLnurl(lud16: String): String {
         val v = lud16.trim()
         val parts = v.split("@")
-        if (parts.size != 2) throw ZapException("Adresse Lightning invalide (format nom@domaine).")
+        if (parts.size != 2) throw ZapException(t("Adresse Lightning invalide (format nom@domaine)."))
         val name = parts[0].trim()
         val domain = parts[1].trim().lowercase()
         if (name.isEmpty() || domain.isEmpty() || !domain.contains(".")) {
-            throw ZapException("Adresse Lightning invalide (format nom@domaine).")
+            throw ZapException(t("Adresse Lightning invalide (format nom@domaine)."))
         }
         return "https://$domain/.well-known/lnurlp/" + URLEncoder.encode(name, "UTF-8").replace("+", "%20")
     }
@@ -58,13 +58,13 @@ object Zaps {
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-            if (code !in 200..299) throw ZapException("Le service Lightning a répondu $code.")
-            if (text.length > 512 * 1024) throw ZapException("Réponse Lightning trop volumineuse.")
+            if (code !in 200..299) throw ZapException(t("Le service Lightning a répondu {0}.", code))
+            if (text.length > 512 * 1024) throw ZapException(t("Réponse Lightning trop volumineuse."))
             return JSONObject(text)
         } catch (e: ZapException) {
             throw e
         } catch (e: Exception) {
-            throw ZapException("Service Lightning injoignable : ${e.message ?: "erreur réseau"}")
+            throw ZapException(t("Service Lightning injoignable : {0}", e.message ?: t("erreur réseau")))
         } finally {
             conn.disconnect()
         }
@@ -73,10 +73,10 @@ object Zaps {
     fun fetchPayRequest(lud16: String): JSONObject {
         val data = getJson(lud16ToLnurl(lud16))
         if (data.optString("tag") != "payRequest") {
-            throw ZapException("Le wallet du destinataire ne renvoie pas une demande de paiement Lightning valide.")
+            throw ZapException(t("Le wallet du destinataire ne renvoie pas une demande de paiement Lightning valide."))
         }
         if (data.optString("callback").isBlank()) {
-            throw ZapException("Réponse Lightning incomplète (callback manquant).")
+            throw ZapException(t("Réponse Lightning incomplète (callback manquant)."))
         }
         return data
     }
@@ -91,8 +91,8 @@ object Zaps {
         eventId: String = "",
     ): LinkedHashMap<String, Any?> {
         val recipient = recipientPubHex.trim().lowercase()
-        if (recipient.length != 64) throw ZapException("Destinataire Nostr invalide.")
-        if (amountMsat <= 0) throw ZapException("Montant de zap invalide.")
+        if (recipient.length != 64) throw ZapException(t("Destinataire Nostr invalide."))
+        if (amountMsat <= 0) throw ZapException(t("Montant de zap invalide."))
         val lnurl = Bech32.lnurlEncode(lud16ToLnurl(lud16))
         val tags = ArrayList<List<String>>()
         tags.add(listOf("relays") + ZAP_RELAYS)
@@ -110,8 +110,8 @@ object Zaps {
 
     fun requestInvoice(payRequest: JSONObject, zapRequest: LinkedHashMap<String, Any?>, amountMsat: Long): JSONObject {
         val callback = payRequest.optString("callback").trim()
-        if (callback.isEmpty()) throw ZapException("Callback Lightning manquant.")
-        if (!callback.startsWith("https://")) throw ZapException("Callback Lightning non sécurisé (HTTPS requis).")
+        if (callback.isEmpty()) throw ZapException(t("Callback Lightning manquant."))
+        if (!callback.startsWith("https://")) throw ZapException(t("Callback Lightning non sécurisé (HTTPS requis)."))
         val zapJson = NostrJson.canonical(zapRequest)
         var lnurl = ""
         val tags = zapRequest["tags"] as? List<*>
@@ -129,9 +129,9 @@ object Zaps {
             (if (lnurl.isNotEmpty()) "&lnurl=" + enc(lnurl) else "")
         val data = getJson(url)
         if (data.optString("status").uppercase() == "ERROR") {
-            throw ZapException(data.optString("reason").ifBlank { "Le wallet du destinataire a refusé la demande de zap." })
+            throw ZapException(data.optString("reason").ifBlank { t("Le wallet du destinataire a refusé la demande de zap.") })
         }
-        if (data.optString("pr").trim().isEmpty()) throw ZapException("Aucune facture Lightning retournée.")
+        if (data.optString("pr").trim().isEmpty()) throw ZapException(t("Aucune facture Lightning retournée."))
         return data
     }
 
@@ -144,23 +144,23 @@ object Zaps {
         comment: String,
         eventId: String = "",
     ): PreparedZap {
-        if (amountSats <= 0) throw ZapException("Montant invalide.")
+        if (amountSats <= 0) throw ZapException(t("Montant invalide."))
         val amountMsat = amountSats.toLong() * 1000L
         val pay = fetchPayRequest(lud16)
         if (!pay.optBoolean("allowsNostr", false)) {
-            throw ZapException("Ce wallet ne prend pas en charge les zaps NIP-57 (allowsNostr=false).")
+            throw ZapException(t("Ce wallet ne prend pas en charge les zaps NIP-57 (allowsNostr=false)."))
         }
         val recipientPub = pay.optString("nostrPubkey").trim().lowercase()
         if (recipientPub.length != 64) {
-            throw ZapException("Le wallet ne fournit pas de clé publique Nostr (nostrPubkey).")
+            throw ZapException(t("Le wallet ne fournit pas de clé publique Nostr (nostrPubkey)."))
         }
         val minSend = pay.optLong("minSendable", 0)
         val maxSend = pay.optLong("maxSendable", 0)
         if (minSend > 0 && amountMsat < minSend) {
-            throw ZapException("Montant trop petit : minimum ${maxOf(1L, minSend / 1000)} sats.")
+            throw ZapException(t("Montant trop petit : minimum {0} sats.", maxOf(1L, minSend / 1000)))
         }
         if (maxSend > 0 && amountMsat > maxSend) {
-            throw ZapException("Montant trop grand : maximum ${maxSend / 1000} sats.")
+            throw ZapException(t("Montant trop grand : maximum {0} sats.", maxSend / 1000))
         }
         val zapRequest = buildZapRequest(senderPrivHex, senderPubHex, recipientPub, amountMsat, comment, lud16, eventId)
         val invoice = requestInvoice(pay, zapRequest, amountMsat)

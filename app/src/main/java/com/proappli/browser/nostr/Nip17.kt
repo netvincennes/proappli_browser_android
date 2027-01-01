@@ -1,5 +1,6 @@
 package com.proappli.browser.nostr
 
+import com.proappli.browser.data.t
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.SecureRandom
@@ -136,20 +137,20 @@ object Nip17 {
 
     /** Déballe un gift wrap kind 1059 avec la clé privée du destinataire. Lève une exception si invalide. */
     fun unwrap(giftWrap: JSONObject, myPriv: String, myPub: String): UnwrappedDm {
-        if (giftWrap.optInt("kind", 0) != 1059) throw IllegalArgumentException("pas un gift wrap kind 1059")
-        if (!verifySignedEvent(giftWrap)) throw IllegalArgumentException("signature du gift wrap invalide")
+        if (giftWrap.optInt("kind", 0) != 1059) throw IllegalArgumentException(t("pas un gift wrap kind 1059"))
+        if (!verifySignedEvent(giftWrap)) throw IllegalArgumentException(t("signature du gift wrap invalide"))
         val wrapPub = giftWrap.optString("pubkey", "").lowercase()
-        if (wrapPub.length != 64) throw IllegalArgumentException("clé publique du wrap manquante")
+        if (wrapPub.length != 64) throw IllegalArgumentException(t("clé publique du wrap manquante"))
         val sealJson = Nip44.decrypt(myPriv, wrapPub, giftWrap.optString("content", ""))
         val seal = JSONObject(sealJson)
-        if (seal.optInt("kind", 0) != 13) throw IllegalArgumentException("sceau NIP-17 invalide")
-        if (!verifySignedEvent(seal)) throw IllegalArgumentException("signature du sceau NIP-17 invalide")
+        if (seal.optInt("kind", 0) != 13) throw IllegalArgumentException(t("sceau NIP-17 invalide"))
+        if (!verifySignedEvent(seal)) throw IllegalArgumentException(t("signature du sceau NIP-17 invalide"))
         val senderPub = seal.optString("pubkey", "").lowercase()
-        if (senderPub.length != 64) throw IllegalArgumentException("clé publique de l'expéditeur manquante")
+        if (senderPub.length != 64) throw IllegalArgumentException(t("clé publique de l'expéditeur manquante"))
         val rumorJson = Nip44.decrypt(myPriv, senderPub, seal.optString("content", ""))
         val rumor = JSONObject(rumorJson)
         val rumorPub = rumor.optString("pubkey", senderPub).lowercase()
-        if (rumorPub != senderPub) throw IllegalArgumentException("expéditeur du rumor différent du sceau")
+        if (rumorPub != senderPub) throw IllegalArgumentException(t("expéditeur du rumor différent du sceau"))
         val tags = parseTags(rumor.optJSONArray("tags"))
         val pTags = tags.filter { it.isNotEmpty() && it[0] == "p" && it.size >= 2 }.map { it[1] }
         val peer = if (senderPub == myPub.lowercase()) (pTags.firstOrNull() ?: "") else senderPub

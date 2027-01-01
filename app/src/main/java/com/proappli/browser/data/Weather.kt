@@ -75,8 +75,8 @@ object Weather {
             val code = conn.responseCode
             val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
                 ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-            if (code !in 200..299) throw IllegalStateException("Open-Meteo a répondu $code")
-            if (text.length > 1024 * 1024) throw IllegalStateException("Réponse météo trop volumineuse")
+            if (code !in 200..299) throw IllegalStateException(t("Open-Meteo a répondu {0}", code))
+            if (text.length > 1024 * 1024) throw IllegalStateException(t("Réponse météo trop volumineuse"))
             return JSONObject(text)
         } finally {
             conn.disconnect()
@@ -86,7 +86,7 @@ object Weather {
     fun geocode(query: String, count: Int = 5): List<GeoPlace> {
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
-        val url = "$GEOCODE_URL?name=${URLEncoder.encode(q, "UTF-8")}&count=$count&language=fr&format=json"
+        val url = "$GEOCODE_URL?name=${URLEncoder.encode(q, "UTF-8")}&count=$count&language=${I18n.current}&format=json"
         val o = getJson(url)
         val arr = o.optJSONArray("results") ?: return emptyList()
         val out = ArrayList<GeoPlace>()
@@ -130,30 +130,30 @@ object Weather {
     }
 
     fun weatherLabel(code: Int): Pair<String, String> = when (code) {
-        0 -> "Dégagé" to "☀️"
-        1 -> "Principalement dégagé" to "🌤️"
-        2 -> "Partiellement nuageux" to "⛅"
-        3 -> "Couvert" to "☁️"
-        45, 48 -> "Brouillard" to "🌫️"
-        51, 53, 55 -> "Bruine" to "🌦️"
-        56, 57, 66, 67 -> "Pluie verglaçante" to "🌧️"
-        61, 63, 65 -> "Pluie" to "🌧️"
-        71, 73, 75, 77 -> "Neige" to "🌨️"
-        80, 81 -> "Averses" to "🌦️"
-        82 -> "Averses fortes" to "⛈️"
-        85, 86 -> "Averses de neige" to "🌨️"
-        95, 96, 99 -> "Orage" to "⛈️"
-        else -> "Conditions inconnues" to "🌡️"
+        0 -> t("Dégagé") to "☀️"
+        1 -> t("Principalement dégagé") to "🌤️"
+        2 -> t("Partiellement nuageux") to "⛅"
+        3 -> t("Couvert") to "☁️"
+        45, 48 -> t("Brouillard") to "🌫️"
+        51, 53, 55 -> t("Bruine") to "🌦️"
+        56, 57, 66, 67 -> t("Pluie verglaçante") to "🌧️"
+        61, 63, 65 -> t("Pluie") to "🌧️"
+        71, 73, 75, 77 -> t("Neige") to "🌨️"
+        80, 81 -> t("Averses") to "🌦️"
+        82 -> t("Averses fortes") to "⛈️"
+        85, 86 -> t("Averses de neige") to "🌨️"
+        95, 96, 99 -> t("Orage") to "⛈️"
+        else -> t("Conditions inconnues") to "🌡️"
     }
 
     fun aqiLabel(aqi: Int?): String = when {
         aqi == null -> ""
-        aqi <= 20 -> "Bon"
-        aqi <= 40 -> "Correct"
-        aqi <= 60 -> "Moyen"
-        aqi <= 80 -> "Médiocre"
-        aqi <= 100 -> "Mauvais"
-        else -> "Très mauvais"
+        aqi <= 20 -> t("Bon")
+        aqi <= 40 -> t("Correct")
+        aqi <= 60 -> t("Moyen")
+        aqi <= 80 -> t("Médiocre")
+        aqi <= 100 -> t("Mauvais")
+        else -> t("Très mauvais")
     }
 
     fun dailyRows(forecast: JSONObject): List<DailyWeather> {

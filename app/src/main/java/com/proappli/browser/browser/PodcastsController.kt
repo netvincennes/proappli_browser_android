@@ -1,5 +1,6 @@
 package com.proappli.browser.browser
 
+import com.proappli.browser.data.t
 import android.content.res.AssetManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,9 +60,9 @@ class PodcastsController(
                 block()
             } catch (e: PodcastException) {
                 error = when (e.reason) {
-                    PodcastException.Reason.NET -> "Pas de réponse. Vérifiez votre connexion, ou réessayez plus tard."
-                    PodcastException.Reason.PRIVATE -> "Ce podcast n'a pas de flux public : il ne s'écoute que sur le site ou l'application de son éditeur."
-                    PodcastException.Reason.FEED -> "Aucun épisode à écouter à cette adresse. Collez le flux RSS du podcast, ou sa page Apple Podcasts."
+                    PodcastException.Reason.NET -> t("Pas de réponse. Vérifiez votre connexion, ou réessayez plus tard.")
+                    PodcastException.Reason.PRIVATE -> t("Ce podcast n'a pas de flux public : il ne s'écoute que sur le site ou l'application de son éditeur.")
+                    PodcastException.Reason.FEED -> t("Aucun épisode à écouter à cette adresse. Collez le flux RSS du podcast, ou sa page Apple Podcasts.")
                 }
             }
             busy = false
@@ -93,11 +94,11 @@ class PodcastsController(
     }
 
     fun subscribe(p: Podcast) {
-        if (mine.any { it.url == p.url }) toast("Vous êtes déjà abonné à ce podcast") else if (store(mine + p)) toast("Podcast ajouté")
+        if (mine.any { it.url == p.url }) toast(t("Vous êtes déjà abonné à ce podcast")) else if (store(mine + p)) toast(t("Podcast ajouté"))
     }
 
     fun unsubscribe(p: Podcast) {
-        if (store(mine.filter { it.url != p.url })) toast("Podcast retiré")
+        if (store(mine.filter { it.url != p.url })) toast(t("Podcast retiré"))
     }
 
     private fun store(rows: List<Podcast>): Boolean = try {
@@ -105,7 +106,7 @@ class PodcastsController(
         mine = rows
         true
     } catch (_: IOException) {
-        toast("Abonnements non enregistrés")
+        toast(t("Abonnements non enregistrés"))
         false
     }
 

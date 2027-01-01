@@ -1,5 +1,6 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -72,12 +73,12 @@ fun EpisodeControls(controller: BrowserController) {
         onValueChange = { drag = it },
         onValueChangeFinished = { drag?.let { controller.seekAudio(it.toLong()) }; drag = null },
         valueRange = 0f..end.toFloat(),
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Position dans l'épisode" },
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = t("Position dans l'épisode") },
     )
     Text("${clock(shown)} / ${clock(end)}", style = MaterialTheme.typography.bodySmall)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = { controller.seekAudio(at - 15_000) }) { Text("− 15 s") }
-        Button(onClick = { controller.toggleAudioPause() }) { Text(if (controller.audioPaused) "Reprendre" else "Pause") }
+        Button(onClick = { controller.toggleAudioPause() }) { Text(if (controller.audioPaused) t("Reprendre") else t("Pause")) }
         OutlinedButton(onClick = { controller.seekAudio(at + 30_000) }) { Text("+ 30 s") }
     }
 }
@@ -115,8 +116,8 @@ private fun PodcastRow(controller: BrowserController, p: Podcast, isPrivate: Boo
         }
         if (subscribed || !isPrivate) TextButton(
             onClick = { if (subscribed) pods.unsubscribe(p) else pods.subscribe(p) },
-            modifier = Modifier.semantics { contentDescription = (if (subscribed) "Se désabonner de " else "S'abonner à ") + p.name },
-        ) { Text(if (subscribed) "Retirer" else "S'abonner") }
+            modifier = Modifier.semantics { contentDescription = (if (subscribed) t("Se désabonner de ") else t("S'abonner à ")) + p.name },
+        ) { Text(if (subscribed) t("Retirer") else "S'abonner") }
     }
     HorizontalDivider()
 }
@@ -131,38 +132,38 @@ private fun Lists(controller: BrowserController, isPrivate: Boolean) {
     val go = { focus.clearFocus(); pods.search(words, isPrivate) }
 
     OutlinedTextField(
-        value = words, onValueChange = { words = it.take(200) }, label = { Text("Chercher un podcast") }, singleLine = true,
+        value = words, onValueChange = { words = it.take(200) }, label = { Text(t("Chercher un podcast")) }, singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { go() }), modifier = Modifier.fillMaxWidth(),
     )
-    Button(onClick = { go() }, enabled = words.isNotBlank(), modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Rechercher") }
-    Note("Les mots cherchés sont envoyés à l'annuaire Apple Podcasts, sans compte.")
-    Status(controller, "Recherche…")
+    Button(onClick = { go() }, enabled = words.isNotBlank(), modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text(t("Rechercher")) }
+    Note(t("Les mots cherchés sont envoyés à l'annuaire Apple Podcasts, sans compte."))
+    Status(controller, t("Recherche…"))
     pods.finds?.let { f ->
-        Title(if (f.found.isEmpty()) "Aucun podcast trouvé" else "${f.found.size} podcast(s) trouvé(s)")
+        Title(if (f.found.isEmpty()) t("Aucun podcast trouvé") else t("{0} podcast(s) trouvé(s)", f.found.size))
         f.found.forEach { PodcastRow(controller, it, isPrivate) }
-        if (f.hidden > 0) Note("${f.hidden} autre(s) sans flux public ne peuvent pas être lus ici.")
-        OutlinedButton(onClick = { pods.clearSearch(); words = "" }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Effacer la recherche") }
+        if (f.hidden > 0) Note(t("{0} autre(s) sans flux public ne peuvent pas être lus ici.", f.hidden))
+        OutlinedButton(onClick = { pods.clearSearch(); words = "" }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text(t("Effacer la recherche")) }
     }
 
     Title("Mes podcasts")
-    if (pods.mine.isEmpty()) Note("Aucun abonnement. Touchez un podcast de la liste pour l'écouter, avec ou sans abonnement.")
+    if (pods.mine.isEmpty()) Note(t("Aucun abonnement. Touchez un podcast de la liste pour l'écouter, avec ou sans abonnement."))
     pods.mine.forEach { PodcastRow(controller, it, isPrivate) }
 
     Title("Podcasts connus")
     pods.catalog.groupBy { it.category }.forEach { (name, rows) ->
         val open = category == name
         TextButton(onClick = { category = if (open) "" else name }, modifier = Modifier.fillMaxWidth()) {
-            Text((if (open) "▼ " else "▶ ") + "$name (${rows.size})", modifier = Modifier.fillMaxWidth().semantics { contentDescription = "$name, ${rows.size} podcasts, " + if (open) "ouvert" else "fermé" })
+            Text((if (open) "▼ " else "▶ ") + "$name (${rows.size})", modifier = Modifier.fillMaxWidth().semantics { contentDescription = "$name, ${rows.size} podcasts, " + if (open) t("ouvert") else t("fermé") })
         }
         if (open) rows.forEach { PodcastRow(controller, it, isPrivate) }
     }
 
     if (!isPrivate) {
-        Title("Ajouter une adresse")
+        Title(t("Ajouter une adresse"))
         OutlinedTextField(
-            value = address, onValueChange = { address = it.take(2000) }, label = { Text("Flux RSS ou page Apple Podcasts") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            value = address, onValueChange = { address = it.take(2000) }, label = { Text(t("Flux RSS ou page Apple Podcasts")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
         )
-        Button(onClick = { focus.clearFocus(); pods.addAddress(address) { address = "" } }, enabled = address.isNotBlank(), modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Ajouter") }
+        Button(onClick = { focus.clearFocus(); pods.addAddress(address) { address = "" } }, enabled = address.isNotBlank(), modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text(t("Ajouter")) }
     }
 }
 
@@ -171,11 +172,11 @@ private fun Episodes(controller: BrowserController, isPrivate: Boolean) {
     val pods = controller.podcasts
     val p = pods.opened ?: return
     var shown by remember(p.url) { mutableStateOf(PAGE) }
-    OutlinedButton(onClick = { pods.close() }) { Text("← Tous les podcasts") }
+    OutlinedButton(onClick = { pods.close() }) { Text(t("← Tous les podcasts")) }
     PodcastRow(controller, p, isPrivate)
-    Status(controller, "Lecture du flux…")
+    Status(controller, t("Lecture du flux…"))
     val rows = pods.feed?.episodes ?: return
-    Title("${rows.size} épisode(s)")
+    Title(t("{0} épisode(s)", rows.size))
     rows.take(shown).forEach { e ->
         val playing = controller.radioPlayingUrl == e.url
         TextButton(onClick = { controller.toggleRadioPlay(RadioStation(e.title, e.url)) }, modifier = Modifier.fillMaxWidth()) {
@@ -191,6 +192,6 @@ private fun Episodes(controller: BrowserController, isPrivate: Boolean) {
     }
     if (shown < rows.size) {
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = { shown += PAGE }, modifier = Modifier.fillMaxWidth()) { Text("Afficher plus d'épisodes") }
+        OutlinedButton(onClick = { shown += PAGE }, modifier = Modifier.fillMaxWidth()) { Text(t("Afficher plus d'épisodes")) }
     }
 }

@@ -89,11 +89,11 @@ object UpdateManifest {
     private val SHA_RE = Regex("^[0-9a-f]{64}$")
 
     fun verifyManifest(raw: ByteArray, keys: List<String> = PUBLIC_KEYS): UpdateInfo {
-        if (raw.size > MAX_MANIFEST) throw UpdateException("Fichier de mise à jour trop volumineux.")
+        if (raw.size > MAX_MANIFEST) throw UpdateException(t("Fichier de mise à jour trop volumineux."))
         val outer = try {
             JSONObject(String(raw, Charsets.UTF_8))
         } catch (_: Exception) {
-            throw UpdateException("Fichier de mise à jour illisible.")
+            throw UpdateException(t("Fichier de mise à jour illisible."))
         }
         val payload: ByteArray
         val sig: ByteArray
@@ -101,7 +101,7 @@ object UpdateManifest {
             payload = Base64.getDecoder().decode(outer.getString("payload"))
             sig = Base64.getDecoder().decode(outer.getString("sig"))
         } catch (_: Exception) {
-            throw UpdateException("Fichier de mise à jour illisible.")
+            throw UpdateException(t("Fichier de mise à jour illisible."))
         }
         var ok = false
         for (k in keys) {
@@ -117,17 +117,17 @@ object UpdateManifest {
             } catch (_: Exception) {
             }
         }
-        if (!ok) throw UpdateException("Signature de la mise à jour invalide : elle a été refusée.")
+        if (!ok) throw UpdateException(t("Signature de la mise à jour invalide : elle a été refusée."))
         val data = try {
             JSONObject(String(payload, Charsets.UTF_8))
         } catch (_: Exception) {
-            throw UpdateException("Contenu de la mise à jour illisible.")
+            throw UpdateException(t("Contenu de la mise à jour illisible."))
         }
         if (data.optString("product") != PRODUCT) {
-            throw UpdateException("Ce fichier ne concerne pas Private Browser Android.")
+            throw UpdateException(t("Ce fichier ne concerne pas Private Browser Android."))
         }
         val version = data.optString("version")
-        if (!VERSION_RE.matches(version)) throw UpdateException("Numéro de version invalide.")
+        if (!VERSION_RE.matches(version)) throw UpdateException(t("Numéro de version invalide."))
         val files = LinkedHashMap<String, UpdateFileInfo>()
         val filesObj = data.optJSONObject("files") ?: JSONObject()
         for (name in filesObj.keys()) {
@@ -135,7 +135,7 @@ object UpdateManifest {
             val url = f.optString("url")
             val sha = f.optString("sha256").lowercase()
             if (!url.startsWith(ALLOWED_PREFIX) || !SHA_RE.matches(sha)) {
-                throw UpdateException("Fichier « $name » invalide dans la mise à jour.")
+                throw UpdateException(t("Fichier « {0} » invalide dans la mise à jour.", name))
             }
             files[name] = UpdateFileInfo(url, sha, f.optLong("size", 0))
         }

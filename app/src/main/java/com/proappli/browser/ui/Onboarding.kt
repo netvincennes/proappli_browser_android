@@ -1,5 +1,6 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.t
 import android.Manifest
 import android.content.ClipboardManager
 import android.content.Context
@@ -66,8 +67,7 @@ fun OnboardingScreen(controller: BrowserController) {
         Text("Private Browser", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(4.dp))
         Text(
-            "Bienvenue. Pour utiliser le navigateur, créez votre compte Nostr ou importez un compte existant. " +
-                "Votre clé privée reste sur cet appareil, chiffrée par Android Keystore.",
+            t("Bienvenue. Pour utiliser le navigateur, créez votre compte Nostr ou importez un compte existant. Votre clé privée reste sur cet appareil, chiffrée par Android Keystore."),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -79,10 +79,9 @@ fun OnboardingScreen(controller: BrowserController) {
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(12.dp)) {
-                Text("Créer un compte Nostr", style = MaterialTheme.typography.titleMedium)
+                Text(t("Créer un compte Nostr"), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Une nouvelle identité (npub / nsec) est générée localement. Vous pourrez " +
-                        "sauvegarder la clé plus tard dans ⋮ › Identité Nostr.",
+                    t("Une nouvelle identité (npub / nsec) est générée localement. Vous pourrez sauvegarder la clé plus tard dans ⋮ › Identité Nostr."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -90,7 +89,7 @@ fun OnboardingScreen(controller: BrowserController) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Nom (facultatif)") },
+                    label = { Text(t("Nom (facultatif)")) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                 )
@@ -98,7 +97,7 @@ fun OnboardingScreen(controller: BrowserController) {
                 Button(
                     onClick = { controller.createIdentity(name) },
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Créer mon compte Nostr") }
+                ) { Text(t("Créer mon compte Nostr")) }
             }
         }
 
@@ -110,10 +109,9 @@ fun OnboardingScreen(controller: BrowserController) {
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(12.dp)) {
-                Text("Importer un compte existant", style = MaterialTheme.typography.titleMedium)
+                Text(t("Importer un compte existant"), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Collez une clé nsec, npub, nprofile ou hex, ou scannez un QR code " +
-                        "(nsec / npub / nprofile).",
+                    t("Collez une clé nsec, npub, nprofile ou hex, ou scannez un QR code (nsec / npub / nprofile)."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -135,9 +133,7 @@ fun OnboardingScreen(controller: BrowserController) {
 
         Spacer(Modifier.height(12.dp))
         Text(
-            "Le compte Nostr sert à vous identifier sur les sites compatibles NIP-07 " +
-                "(proappli.com, jeux ProAppli…). Votre clé privée ne quitte jamais le navigateur : " +
-                "chaque demande est confirmée.",
+            t("Le compte Nostr sert à vous identifier sur les sites compatibles NIP-07 (proappli.com, jeux ProAppli…). Votre clé privée ne quitte jamais le navigateur : chaque demande est confirmée."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -159,7 +155,7 @@ fun NostrImportControls(
     OutlinedTextField(
         value = importValue,
         onValueChange = onImportValueChange,
-        label = { Text("nsec1… / npub1… / nprofile1… / clé hex") },
+        label = { Text(t("nsec1… / npub1… / nprofile1… / clé hex")) },
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
     )
@@ -167,20 +163,20 @@ fun NostrImportControls(
         TextButton(onClick = {
             val text = readClipboard(context)
             if (text.isNullOrBlank()) {
-                Toast.makeText(context, "Presse-papiers vide", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, t("Presse-papiers vide"), Toast.LENGTH_SHORT).show()
             } else {
                 onImportValueChange(text.trim())
             }
-        }) { Text("Coller") }
+        }) { Text(t("Coller")) }
         OutlinedButton(
             onClick = { scanQr() },
             modifier = Modifier.weight(1f).padding(start = 6.dp),
-        ) { Text("Scanner un QR code") }
+        ) { Text(t("Scanner un QR code")) }
     }
     OutlinedTextField(
         value = importName,
         onValueChange = onImportNameChange,
-        label = { Text("Nom (facultatif)") },
+        label = { Text(t("Nom (facultatif)")) },
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
     )
@@ -189,7 +185,7 @@ fun NostrImportControls(
         onClick = onImport,
         enabled = importValue.isNotBlank(),
         modifier = Modifier.fillMaxWidth(),
-    ) { Text("Importer") }
+    ) { Text(t("Importer")) }
 }
 
 internal fun readClipboard(context: Context): String? {
@@ -211,7 +207,7 @@ fun rememberQrScanner(onResult: (String) -> Unit): () -> Unit {
     val scanOptions = remember {
         ScanOptions()
             .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-            .setPrompt("Visez le QR code")
+            .setPrompt(t("Visez le QR code"))
             .setBeepEnabled(false)
             .setOrientationLocked(false)
     }
@@ -227,12 +223,12 @@ fun rememberQrScanner(onResult: (String) -> Unit): () -> Unit {
         try {
             scanLauncher.launch(ScanContract().createIntent(context, scanOptions))
         } catch (_: Exception) {
-            Toast.makeText(context, "Scanner QR indisponible sur cet appareil", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, t("Scanner QR indisponible sur cet appareil"), Toast.LENGTH_SHORT).show()
         }
     }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startScan()
-        else Toast.makeText(context, "Permission caméra refusée", Toast.LENGTH_SHORT).show()
+        else Toast.makeText(context, t("Permission caméra refusée"), Toast.LENGTH_SHORT).show()
     }
     return {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
@@ -248,7 +244,7 @@ fun rememberQrScanner(onResult: (String) -> Unit): () -> Unit {
 fun QrImage(content: String, modifier: Modifier = Modifier) {
     val bitmap = remember(content) { generateQrBitmap(content) }
     if (bitmap != null) {
-        Image(bitmap = bitmap.asImageBitmap(), contentDescription = "QR code", modifier = modifier)
+        Image(bitmap = bitmap.asImageBitmap(), contentDescription = t("QR code"), modifier = modifier)
     }
 }
 

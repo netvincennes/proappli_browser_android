@@ -35,8 +35,8 @@ data class ImportResult(
     var fmt: String = "",
 ) {
     fun summaryFr(): String {
-        val parts = mutableListOf("$added ajouté(s)", "$updated mis à jour", "$unchanged déjà présent(s)")
-        if (skipped > 0) parts.add("$skipped ligne(s) ignorée(s) (adresse ou mot de passe manquant)")
+        val parts = mutableListOf(t("{0} ajouté(s)", added), t("{0} mis à jour", updated), t("{0} déjà présent(s)", unchanged))
+        if (skipped > 0) parts.add(t("{0} ligne(s) ignorée(s) (adresse ou mot de passe manquant)", skipped))
         return "Import $fmt : " + parts.joinToString(", ") + "."
     }
 }
@@ -152,7 +152,7 @@ class PasswordStore(
         if (!encFile.exists()) return
         try {
             var key = loadKey(create = false)
-                ?: throw IllegalStateException("Clé des mots de passe introuvable (passwords.key).")
+                ?: throw IllegalStateException(t("Clé des mots de passe introuvable (passwords.key)."))
             // Rechiffre une clé héritée en clair si besoin.
             val stored = keyFile.readText(Charsets.UTF_8).trim()
             if (!stored.startsWith(SecretCipher.PREFIX)) {
@@ -238,7 +238,7 @@ class PasswordStore(
                 tmp.delete()
             }
         } catch (e: Exception) {
-            lastError = e.message ?: "Enregistrement du coffre impossible"
+            lastError = e.message ?: t("Enregistrement du coffre impossible")
         }
     }
 
@@ -358,7 +358,7 @@ class PasswordStore(
         val iUser = col("username", "login_username", "user name", "login", "email")
         val iPass = col("password", "login_password")
         if (iUrl == null || iPass == null) {
-            throw IllegalArgumentException("Format CSV non reconnu : il faut au moins les colonnes « url » et « password ».")
+            throw IllegalArgumentException(t("Format CSV non reconnu : il faut au moins les colonnes « url » et « password »."))
         }
         val iTitle = col("name", "title")
         val iNote = col("note", "notes", "extra")

@@ -1,5 +1,7 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.I18n
+import com.proappli.browser.data.t
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,28 +52,28 @@ fun SaveSheet(controller: BrowserController, active: TabState?) {
                 if (save.running) {
                     Spacer(Modifier.height(8.dp))
                     if (save.percent >= 0) LinearProgressIndicator({ save.percent / 100f }, Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Text("Vous pouvez fermer ce volet : l’enregistrement continue.", style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton({ save.stop() }) { Text("Arrêter") }
+                    Text(t("Vous pouvez fermer ce volet : l’enregistrement continue."), style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton({ save.stop() }) { Text(t("Arrêter")) }
                 }
                 Spacer(Modifier.height(12.dp))
             }
             if (webMode && !save.running) {
-                Section("Enregistrer")
-                Choice(NavIcons.TV, "Vidéo", "Fichier .mp4") { save.save(SaveKind.VIDEO) }
-                Choice(NavIcons.MUSIC, "Musique ou son", "Le son seul, fichier .m4a") { save.save(SaveKind.MUSIC) }
-                Choice(NavIcons.IMAGE, "Images", "Les grandes images de la publication ou de la page") { save.save(SaveKind.IMAGES) }
-                Choice(NavIcons.NEWS, "Texte", "Le texte choisi, sinon celui de la publication ou de l’article") { save.save(SaveKind.TEXT) }
-                Choice(NavIcons.WEB, "Toute la page", "Fichier .mhtml, à relire sans Internet") { save.save(SaveKind.PAGE) }
-                Choice(NavIcons.PRINT, "Page en PDF", "Choisissez ensuite « Enregistrer au format PDF »") { save.hide(); controller.printCurrentPage() }
+                Section(t("Enregistrer"))
+                Choice(NavIcons.TV, t("Vidéo"), t("Fichier .mp4")) { save.save(SaveKind.VIDEO) }
+                Choice(NavIcons.MUSIC, t("Musique ou son"), t("Le son seul, fichier .m4a")) { save.save(SaveKind.MUSIC) }
+                Choice(NavIcons.IMAGE, t("Images"), t("Les grandes images de la publication ou de la page")) { save.save(SaveKind.IMAGES) }
+                Choice(NavIcons.NEWS, t("Texte"), t("Le texte choisi, sinon celui de la publication ou de l’article")) { save.save(SaveKind.TEXT) }
+                Choice(NavIcons.WEB, t("Toute la page"), t("Fichier .mhtml, à relire sans Internet")) { save.save(SaveKind.PAGE) }
+                Choice(NavIcons.PRINT, t("Page en PDF"), t("Choisissez ensuite « Enregistrer au format PDF »")) { save.hide(); controller.printCurrentPage() }
                 Spacer(Modifier.height(12.dp))
             }
-            Section("Téléchargements récents")
-            if (save.recent.isEmpty()) Text("Aucun fichier pour l’instant.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Section(t("Téléchargements récents"))
+            if (save.recent.isEmpty()) Text(t("Aucun fichier pour l’instant."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             save.recent.forEach { f ->
                 val icon = when (f.mime.substringBefore('/')) { "video" -> NavIcons.TV; "audio" -> NavIcons.MUSIC; "image" -> NavIcons.IMAGE; "text" -> NavIcons.NEWS; else -> NavIcons.FILES }
-                Choice(icon, f.name, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(f.time))) { save.openFile(f, controller::toast) }
+                Choice(icon, f.name, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, I18n.locale).format(Date(f.time))) { save.openFile(f, controller::toast) }
             }
-            OutlinedButton({ save.openAll(controller::toast) }, Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Tous les téléchargements") }
+            OutlinedButton({ save.openAll(controller::toast) }, Modifier.fillMaxWidth().padding(top = 8.dp)) { Text(t("Tous les téléchargements")) }
         }
     }
 }

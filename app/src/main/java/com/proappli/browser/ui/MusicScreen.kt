@@ -55,8 +55,7 @@ fun MusicScreen(controller: BrowserController) {
         MusicTabs(tab) { tab = it }
         Spacer(Modifier.height(8.dp))
         if (!podcasts) Text(
-            "Webradios publiques (presets du bureau). Lecture en avant-plan dans l'application ; ★ pour épingler, " +
-                "radios personnelles enregistrées dans radios.json.",
+            t("Webradios publiques (presets du bureau). Lecture en avant-plan dans l'application ; ★ pour épingler, radios personnelles enregistrées dans radios.json."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -73,7 +72,7 @@ fun MusicScreen(controller: BrowserController) {
                         Text("▶ $name", fontWeight = FontWeight.Medium)
                         controller.radioStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
-                    Button(onClick = { controller.stopRadio() }) { Text("Arrêter") }
+                    Button(onClick = { controller.stopRadio() }) { Text(t("Arrêter")) }
                 }
                 EpisodeControls(controller)
                 }
@@ -87,7 +86,7 @@ fun MusicScreen(controller: BrowserController) {
         if (podcasts) PodcastsPanel(controller) else RadioList(controller)
         Spacer(Modifier.height(16.dp))
         OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) {
-            Text("Retour à l'accueil")
+            Text(t("Retour à l'accueil"))
         }
     }
 }
@@ -108,7 +107,7 @@ private fun RadioList(controller: BrowserController) {
     OutlinedTextField(
         value = query,
         onValueChange = { query = it },
-        placeholder = { Text("Filtrer (nom, pays…)") },
+        placeholder = { Text(t("Filtrer (nom, pays…)")) },
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
     )
@@ -119,21 +118,21 @@ private fun RadioList(controller: BrowserController) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(12.dp)) {
-            Text("Ajouter une radio", style = MaterialTheme.typography.titleMedium)
+            Text(t("Ajouter une radio"), style = MaterialTheme.typography.titleMedium)
             OutlinedTextField(
                 value = newName, onValueChange = { newName = it },
-                label = { Text("Nom") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text(t("Nom")) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
             )
             OutlinedTextField(
                 value = newUrl, onValueChange = { newUrl = it },
-                label = { Text("Flux (https://…mp3 ou .m3u8)") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text(t("Flux (https://…mp3 ou .m3u8)")) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
             )
             Spacer(Modifier.height(6.dp))
             Button(
                 onClick = { if (controller.addCustomRadio(newName, newUrl)) { newName = ""; newUrl = "" } },
                 enabled = newUrl.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Ajouter") }
+            ) { Text(t("Ajouter")) }
         }
     }
     Spacer(Modifier.height(12.dp))
@@ -142,13 +141,13 @@ private fun RadioList(controller: BrowserController) {
     val list = controller.radios.filter {
         q.isEmpty() || it.name.lowercase().contains(q) || it.country.lowercase().contains(q)
     }
-    Text("${list.size} radio(s)", style = MaterialTheme.typography.labelLarge)
+    Text(t("{0} radio(s)", list.size), style = MaterialTheme.typography.labelLarge)
     list.forEach { station ->
         val playing = station.url == playingUrl
         Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { controller.toggleRadioPlay(station) }) { Text(if (playing) "⏹" else "▶") }
             Column(Modifier.weight(1f)) {
-                Text(station.name + if (station.custom) " (perso)" else "", maxLines = 1)
+                Text(station.name + if (station.custom) t(" (perso)") else "", maxLines = 1)
                 val sub = buildString {
                     if (station.country.isNotEmpty()) append(station.country)
                     if (playing) {

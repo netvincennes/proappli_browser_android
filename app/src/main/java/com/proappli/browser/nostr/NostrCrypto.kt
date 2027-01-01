@@ -1,5 +1,6 @@
 package com.proappli.browser.nostr
 
+import com.proappli.browser.data.t
 import org.bouncycastle.asn1.sec.SECNamedCurves
 import org.bouncycastle.math.ec.ECPoint
 import java.math.BigInteger
@@ -91,7 +92,7 @@ object NostrCrypto {
 
     private fun pubPointFromPriv(priv: ByteArray): ECPoint {
         val d = int(priv)
-        if (d <= BigInteger.ZERO || d >= N) throw IllegalArgumentException("clé privée invalide")
+        if (d <= BigInteger.ZERO || d >= N) throw IllegalArgumentException(t("clé privée invalide"))
         return G.multiply(d).normalize()
     }
 
@@ -104,7 +105,7 @@ object NostrCrypto {
     fun schnorrSign(msg32: ByteArray, priv32: ByteArray, auxRand: ByteArray? = null): ByteArray {
         require(msg32.size == 32 && priv32.size == 32) { "msg et clé privée : 32 octets attendus" }
         val d0 = int(priv32)
-        require(d0 > BigInteger.ZERO && d0 < N) { "clé privée invalide" }
+        require(d0 > BigInteger.ZERO && d0 < N) { t("clé privée invalide") }
         val pk = pubPointFromPriv(priv32)
         val px = bytes32(pk.affineXCoord.toBigInteger())
         val d = if (pk.affineYCoord.toBigInteger().testBit(0)) N.subtract(d0) else d0
@@ -144,9 +145,9 @@ object NostrCrypto {
 
     /** Coordonnée x (32 octets) du point partagé ECDH secp256k1 (x-only lift_x, y pair). */
     fun sharedSecretX(privHex: String, pubHex: String): ByteArray {
-        val pub = liftX(hexToBytes(pubHex)) ?: throw IllegalArgumentException("clé publique invalide")
+        val pub = liftX(hexToBytes(pubHex)) ?: throw IllegalArgumentException(t("clé publique invalide"))
         val d = int(hexToBytes(privHex))
-        if (d <= BigInteger.ZERO || d >= N) throw IllegalArgumentException("clé privée invalide")
+        if (d <= BigInteger.ZERO || d >= N) throw IllegalArgumentException(t("clé privée invalide"))
         val shared = pub.multiply(d).normalize()
         if (shared.isInfinity) throw IllegalArgumentException("point partagé à l'infini")
         return bytes32(shared.affineXCoord.toBigInteger())

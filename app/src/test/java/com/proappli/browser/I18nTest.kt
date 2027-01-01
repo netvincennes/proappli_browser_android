@@ -18,6 +18,20 @@ class I18nTest {
     private fun used(): Set<String> = File("src/main/java").walk().filter { it.extension == "kt" && it.name != "I18n.kt" }
         .flatMap { f -> calls.findAll(f.readText()).map { m -> assertTrue("« $ » interdit dans t() : ${f.name} ${m.value}", !Regex("(?<!\\\\)\\$").containsMatchIn(m.groupValues[1])); JSONObject("{\"x\":\"${m.groupValues[1].replace("\\$", "$").replace("\\'", "'")}\"}").getString("x") } }.toSet()
 
+    /** Tableaux traduits au moment de l'affichage par I18n.text : tuiles, jeux, DNS, listes, langues. */
+    private fun tables(): Set<String> {
+        fun all(f: String, r: String) = Regex(r).findAll(File("src/main/java/com/proappli/browser/$f").readText()).map { it.groupValues[1] }.toList()
+        return (all("ui/HomeScreen.kt", "HomeTile\\(\"([^\"]+)\"") + all("ui/PlayScreen.kt", "PlayGame\\(\"[^\"]+\", \"[^\"]+\", \"([^\"]+)\"") + all("ui/DnsScreen.kt", "DnsEntry\\(\"[^\"]+\", \"[^\"]+\", \"([^\"]+)\"") +
+            all("ui/BrowserMenu.kt", "HomeTile\\(\"([^\"]+)\"").map { it.replace("\\u00ad", "\u00ad") } + com.proappli.browser.data.Iptv.PACKS.values.flatMap { listOf(it.first, it.second) } + com.proappli.browser.data.BookSearch.LANGS.values.map { it.first }).toSet()
+    }
+
+    @Test
+    fun tableauxTraduits() {
+        val want = tables() - setOf("ProAppli")
+        assertTrue(want.size > 60)
+        for ((code, m) in files) want.filter { m[it].isNullOrEmpty() }.let { assertTrue("$code : $it", it.isEmpty()) }
+    }
+
     @After
     fun fin() { I18n.use(emptyMap()); I18n.choice = I18n.AUTO }
 

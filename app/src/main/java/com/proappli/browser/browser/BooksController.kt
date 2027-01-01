@@ -1,5 +1,6 @@
 package com.proappli.browser.browser
 
+import com.proappli.browser.data.t
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
@@ -109,7 +110,7 @@ class BooksController(private val context: Context, private val scope: Coroutine
         if (text.isEmpty() || searching) return
         query = text
         searching = true
-        status = "Recherche en cours…"
+        status = t("Recherche en cours…")
         results.clear()
         scope.launch {
             val sources = listOf<Pair<String, () -> List<BookResult>>>(
@@ -122,28 +123,28 @@ class BooksController(private val context: Context, private val scope: Coroutine
                 job.await().onSuccess { results.addAll(it) }.onFailure { failed.add(name) }
             }
             searching = false
-            status = "${results.size} résultat${if (results.size > 1) "s" else ""}." +
-                if (failed.isEmpty()) "" else " Sans réponse : ${failed.joinToString()}."
+            status = t("{0} résultat(s).", results.size) +
+                if (failed.isEmpty()) "" else t(" Sans réponse : {0}.", failed.joinToString())
         }
     }
 
-    private fun message(e: Throwable) = if (e is BookException) e.message ?: "" else "Échec : ${e.message ?: e.javaClass.simpleName}"
+    private fun message(e: Throwable) = if (e is BookException) e.message ?: "" else t("Échec : {0}", e.message ?: e.javaClass.simpleName)
 
     private fun add(label: String, openAfter: Boolean, info: BookResult?, name: String, fetch: () -> ByteArray) {
         if (busyRef.isNotEmpty()) {
-            toast("Un livre est déjà en cours d’ajout.")
+            toast(t("Un livre est déjà en cours d’ajout."))
             return
         }
         load()
         busyRef = info?.ref ?: "fichier"
-        status = "Ajout de $label…"
+        status = t("Ajout de {0}…", label)
         scope.launch {
             val r = withContext(Dispatchers.IO) { runCatching(fetch).mapCatching { store.addFile(it, name, info) } }
             busyRef = ""
             refresh()
             r.onSuccess {
                 sync()
-                status = "${it.title} : prêt à lire."
+                status = t("{0} : prêt à lire.", it.title)
                 if (openAfter) open(it)
             }.onFailure {
                 status = message(it)
@@ -168,7 +169,7 @@ class BooksController(private val context: Context, private val scope: Coroutine
             null
         } ?: "livre"
         add(name, true, null, name.substringBeforeLast('.')) {
-            (context.contentResolver.openInputStream(uri) ?: throw BookException("Fichier illisible.")).use { BookReader.readLimited(it, BookReader.MAX_BOOK) }
+            (context.contentResolver.openInputStream(uri) ?: throw BookException(t("Fichier illisible."))).use { BookReader.readLimited(it, BookReader.MAX_BOOK) }
         }
     }
 
@@ -186,7 +187,7 @@ class BooksController(private val context: Context, private val scope: Coroutine
         store.remove(it)
         val f = folder
         if (f != null && path.isNotEmpty()) scope.launch(FilesController.IO) { f.tree.delete(path) }
-        status = "Livre supprimé."
+        status = t("Livre supprimé.")
     }
 
     private fun change(f: () -> Unit) {
@@ -199,7 +200,7 @@ class BooksController(private val context: Context, private val scope: Coroutine
     }
 
     /** Texte entier d'un livre, pour l'IA. Hors du fil principal. */
-    fun read(it: BookItem): BookContent = BookReader.open(store.file(it) ?: throw BookException("Le fichier de ce livre est introuvable."), it.title)
+    fun read(it: BookItem): BookContent = BookReader.open(store.file(it) ?: throw BookException(t("Le fichier de ce livre est introuvable.")), it.title)
 
     // ---- lecture ----
 
@@ -211,7 +212,7 @@ class BooksController(private val context: Context, private val scope: Coroutine
 
     fun open(it: BookItem) {
         val f = store.file(it) ?: return
-        status = "Ouverture…"
+        status = t("Ouverture…")
         scope.launch {
             withContext(Dispatchers.IO) { runCatching { BookReader.open(f, it.title) } }.onSuccess { c ->
                 stop()
@@ -310,7 +311,7 @@ class BooksController(private val context: Context, private val scope: Coroutine
                 showChapter(chapter + 1)
             } else {
                 stop()
-                toast("Fin du livre.")
+                toast(t("Fin du livre."))
             }
             return
         }
@@ -333,7 +334,7 @@ class BooksController(private val context: Context, private val scope: Coroutine
         tts?.shutdown()
         tts = null
         ttsReady = false
-        toast("Aucune voix disponible. Installez une synthèse vocale dans les réglages Android.")
+        toast(t("Aucune voix disponible. Installez une synthèse vocale dans les réglages Android."))
     }
 
     fun stop() {

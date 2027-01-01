@@ -260,7 +260,7 @@ private fun Surface(lib: LibraryController, modifier: Modifier) {
 @Composable
 private fun Controls(lib: LibraryController) = Row(verticalAlignment = Alignment.CenterVertically) {
     TextButton(onClick = { lib.step(-1) }, modifier = Modifier.named(t("Précédent"))) { Text("⏮", color = Color.White) }
-    TextButton(onClick = { lib.toggle() }, modifier = Modifier.named(if (lib.playing) "Pause" else t("Lire"))) { Text(if (lib.playing) "⏸" else "▶", color = Color.White) }
+    TextButton(onClick = { lib.toggle() }, modifier = Modifier.named(if (lib.playing) t("Pause") else t("Lire"))) { Text(if (lib.playing) "⏸" else "▶", color = Color.White) }
     TextButton(onClick = { lib.step(1) }, modifier = Modifier.named(t("Suivant"))) { Text("⏭", color = Color.White) }
 }
 
@@ -446,7 +446,7 @@ private fun Viewer(controller: BrowserController, im: ImagesController, p: Pictu
                 onDismissRequest = { ask = "" }, title = { Text(p.title) },
                 text = {
                     Column {
-                        OutlinedTextField(text, { text = it.take(2000) }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(text, { text = it.take(2000) }, label = { Text(t("Description")) }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(tags, { tags = it }, label = { Text(t("Étiquettes, séparées par des virgules")) }, modifier = Modifier.fillMaxWidth())
                     }
                 },

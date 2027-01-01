@@ -10,6 +10,13 @@ Application Kotlin/Compose avec **Android System WebView** (Chromium), **Nostr (
 ## Nouveautés 0.15.1
 
 - **Menu complet** : toutes les pages et actions sont de nouveau visibles, sans sous-menu, dans un volet en bas de l'écran. « Plein écran » marche partout, « Identité Nostr » est de retour.
+- **Appui long** sur une image, une vidéo ou un lien d'un site (Facebook, Instagram, TikTok, X…) : enregistrer la vidéo, le son seul, l'image, toutes les images ou le texte. Chaque fichier va dans le bon dossier de « Mes fichiers » (images, videos, music…) ; sans dossier choisi, ou en navigation privée, dans Téléchargements.
+- **Enregistrer…** (menu ⋮) : vidéo, son, images, texte, page entière `.mhtml`, PDF, et fichiers récents. Vidéos avec yt-dlp, sans ffmpeg (son en `.m4a`).
+- **Mes vidéos** `pb://videos`, **Ma musique**, **Mes images** `pb://images` : lecture, albums, étiquettes, recherche d'images libres (Openverse). Mêmes fichiers que sur ordinateur.
+- **Petites annonces** `pb://ads` (NIP-99) et **forums** `pb://forums` Nostr.
+- **Envoyer un fichier** `pb://links` : gros fichiers avec PairDrop, petits fichiers (20 Mo au plus) par un lien public Blossom (`profiles/default/blossom.json`).
+- Les sites peuvent demander un fichier à envoyer, et les fichiers fabriqués par une page (`blob:`) sont enregistrés.
+- **Langues** : français et anglais, selon le téléphone ou au choix dans Paramètres. Voir « Ajouter une langue ».
 - **Affichage** (nouveau) : taille du texte des sites et thème.
 
 ## Nouveautés 0.15.0
@@ -195,6 +202,13 @@ Le DNS est celui du système : pour un DNS chiffré, activer le DNS privé Andro
 - `pb://play` : jeux web de proappli.com uniquement ; les jeux intégrés locaux du bureau (Flappy, Pingouins) ne sont pas encore embarqués.
 - Pas encore d'upload de fichier, de plein écran vidéo ni de traduction de pages.
 - Toolbar sans mode « lecteur » ni regroupement d'onglets.
+
+## Ajouter une langue
+
+1. Copier `app/src/main/assets/lang/en.json` en `<code>.json` (par exemple `es.json`) et mettre le nom de la langue dans `_name`.
+2. Traduire les valeurs. La clé est la phrase française ; `{0}`, `{1}` doivent rester. Une phrase absente s'affiche en anglais.
+
+Dans le code : toujours `t("Phrase en français {0}", valeur)`, jamais de texte écrit directement ni de `$` dans la phrase. Les tableaux constants passent par `I18n.text` au moment de l'affichage. `I18nTest` échoue si une phrase manque dans un fichier de langue.
 
 ## Compiler
 

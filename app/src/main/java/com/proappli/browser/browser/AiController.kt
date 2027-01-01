@@ -1,5 +1,6 @@
 package com.proappli.browser.browser
 
+import com.proappli.browser.data.t
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -66,11 +67,11 @@ class AiController(private val scope: CoroutineScope, dir: File, private val boo
         scope.launch {
             val e = withContext(Dispatchers.IO) { runCatching(job).exceptionOrNull() }
             checking = false
-            status = if (e == null) "Choisissez maintenant un modèle." else message(e)
+            status = if (e == null) t("Choisissez maintenant un modèle.") else message(e)
         }
     }
 
-    private fun message(e: Throwable) = if (e is AiException || e is BookException) e.message ?: "" else "Échec : ${e.javaClass.simpleName}"
+    private fun message(e: Throwable) = if (e is AiException || e is BookException) e.message ?: "" else t("Échec : {0}", e.javaClass.simpleName)
 
     private fun offer(a: AiAccount, list: List<AiModel>) {
         scope.launch {
@@ -80,16 +81,16 @@ class AiController(private val scope: CoroutineScope, dir: File, private val boo
         }
     }
 
-    fun openRouter(key: String) = check("Vérification de la clé…") {
+    fun openRouter(key: String) = check(t("Vérification de la clé…")) {
         val k = key.trim()
         AiClient.checkKey(k)
         offer(AiAccount(AiAccount.OPENROUTER, k), AiClient.remoteModels())
     }
 
-    fun server(address: String, key: String) = check("Recherche du serveur…") {
+    fun server(address: String, key: String) = check(t("Recherche du serveur…")) {
         val s = AiClient.address(address)
         val (kind, list) = AiClient.look(s, key.trim())
-        if (list.isEmpty()) throw AiException("Ce serveur répond, mais il n’a aucun modèle de discussion.")
+        if (list.isEmpty()) throw AiException(t("Ce serveur répond, mais il n’a aucun modèle de discussion."))
         offer(AiAccount(kind, key.trim(), s), list)
     }
 
@@ -103,7 +104,7 @@ class AiController(private val scope: CoroutineScope, dir: File, private val boo
         val a = pending ?: return
         if (checking) return
         checking = true
-        status = "Préparation du modèle…"
+        status = t("Préparation du modèle…")
         scope.launch {
             val r = withContext(Dispatchers.IO) {
                 runCatching {
@@ -115,8 +116,8 @@ class AiController(private val scope: CoroutineScope, dir: File, private val boo
             r.onSuccess {
                 account = it
                 showSetup(false)
-                toast("IA choisie : ${it.label}.")
-            }.onFailure { status = "Le choix n’a pas pu être enregistré. ${message(it)}" }
+                toast(t("IA choisie : {0}.", it.label))
+            }.onFailure { status = t("Le choix n’a pas pu être enregistré. {0}", message(it)) }
         }
     }
 
@@ -124,7 +125,7 @@ class AiController(private val scope: CoroutineScope, dir: File, private val boo
         settings.forget()
         account = null
         showSetup(false)
-        toast("IA retirée de cet appareil.")
+        toast(t("IA retirée de cet appareil."))
     }
 
     // ---- discussion sur un livre ----
@@ -151,9 +152,9 @@ class AiController(private val scope: CoroutineScope, dir: File, private val boo
         book = it
         index = null
         talk.clear()
-        note = "Lecture du livre entier…"
+        note = t("Lecture du livre entier…")
         scope.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { BookIndex(books.read(it)).also { i -> if (i.size < 200) throw AiException("Ce livre ne contient pas de texte lisible : ce sont peut-être des images.") } to talks.load(it.id) } }
+            val r = withContext(Dispatchers.IO) { runCatching { BookIndex(books.read(it)).also { i -> if (i.size < 200) throw AiException(t("Ce livre ne contient pas de texte lisible : ce sont peut-être des images.")) } to talks.load(it.id) } }
             if (book?.id != it.id) return@launch
             r.onSuccess { (i, old) ->
                 index = i
@@ -165,15 +166,15 @@ class AiController(private val scope: CoroutineScope, dir: File, private val boo
 
     fun ask(question: String) {
         val q = question.trim().take(1000)
-        if (q.isNotEmpty()) run(q, "L’IA lit… cela peut prendre une minute.") { a, i, s -> BookAi.ask(a, book?.title ?: "", i, q, talk.toList(), s, ::show) }
+        if (q.isNotEmpty()) run(q, t("L’IA lit… cela peut prendre une minute.")) { a, i, s -> BookAi.ask(a, book?.title ?: "", i, q, talk.toList(), s, ::show) }
     }
 
     fun cost(): Pair<Int, Double>? {
         return BookAi.cost(account ?: return null, index ?: return null)
     }
 
-    fun summarise() = run("Résumé du livre", "L’IA lit le livre…") { a, i, s ->
-        BookAi.summary(a, book?.title ?: "", i, s, { n, of -> scope.launch { if (stop === s) busy = if (of == 1) "L’IA lit le livre…" else "Lecture du livre : étape $n sur $of…" } }, ::show)
+    fun summarise() = run(t("Résumé du livre"), t("L’IA lit le livre…")) { a, i, s ->
+        BookAi.summary(a, book?.title ?: "", i, s, { n, of -> scope.launch { if (stop === s) busy = if (of == 1) t("L’IA lit le livre…") else t("Lecture du livre : étape {0} sur {1}…", n, of) } }, ::show)
     }
 
     private fun show(text: String) {
@@ -207,7 +208,7 @@ class AiController(private val scope: CoroutineScope, dir: File, private val boo
     private fun store(b: BookItem) {
         val turns = talk.toList()
         val known = books.library.map { it.id }.toSet() + b.id
-        scope.launch(Dispatchers.IO) { runCatching { talks.save(b.id, turns, known) }.onFailure { scope.launch { toast("La discussion n’a pas pu être enregistrée.") } } }
+        scope.launch(Dispatchers.IO) { runCatching { talks.save(b.id, turns, known) }.onFailure { scope.launch { toast(t("La discussion n’a pas pu être enregistrée.")) } } }
     }
 
     fun clear() {
@@ -222,7 +223,7 @@ class AiController(private val scope: CoroutineScope, dir: File, private val boo
         stop = AiStop()
         busy = ""
         partial = ""
-        note = "Arrêté."
+        note = t("Arrêté.")
     }
 
     /** Bouton Retour : du choix de l'IA au livre, puis du livre à la bibliothèque. */

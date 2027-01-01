@@ -99,13 +99,13 @@ class SaveController(private val context: Context, private val scope: CoroutineS
         stopped = false
         last = ""
         id = "pb-" + System.nanoTime()
-        step("Lecture de la page…", -1)
+        step(t("Lecture de la page…"), -1)
         val long = kind == SaveKind.VIDEO || kind == SaveKind.MUSIC
         if (long) { SaveService.cancel = { stop() }; SaveService.begin(context) }
         val work = File(context.cacheDir, id)
         scope.launch {
             try {
-                val s = snapshot(kind == SaveKind.PAGE, at) ?: throw IOException("Ouvrez d’abord un site.")
+                val s = snapshot(kind == SaveKind.PAGE, at) ?: throw IOException(t("Ouvrez d’abord un site."))
                 val p = rules.read(s.grab, s.url, s.title, s.article)
                 val done = withContext(Dispatchers.IO) {
                     work.mkdirs()
@@ -114,8 +114,8 @@ class SaveController(private val context: Context, private val scope: CoroutineS
                         SaveKind.VIDEO, SaveKind.MUSIC -> media.run(p.url, PageSave.cookieFile(p.url, CookieManager.getInstance().getCookie(p.url)), kind == SaveKind.MUSIC, work, id, ::later) { stopped }
                         SaveKind.IMAGES -> images(p, work)
                         SaveKind.IMAGE -> images(PagePost(p.net, p.url, p.post, p.by, p.date, p.text, listOfNotNull(at?.image?.takeIf { it.isNotEmpty() })), work)
-                        SaveKind.TEXT -> listOf(File(work, "texte.txt").apply { if (p.text.isEmpty()) throw IOException("Aucun texte trouvé sur cette page."); writeText(rules.document(p)) })
-                        SaveKind.PAGE -> listOf(s.mhtml ?: throw IOException("Cette page ne peut pas être enregistrée."))
+                        SaveKind.TEXT -> listOf(File(work, "texte.txt").apply { if (p.text.isEmpty()) throw IOException(t("Aucun texte trouvé sur cette page.")); writeText(rules.document(p)) })
+                        SaveKind.PAGE -> listOf(s.mhtml ?: throw IOException(t("Cette page ne peut pas être enregistrée.")))
                     }
                     if (stopped) throw InterruptedException()
                     made.mapIndexed { i, f -> keep(f, name + (if (made.size > 1) " ${i + 1}" else "") + "." + f.extension, s.isPrivate) }
@@ -123,7 +123,7 @@ class SaveController(private val context: Context, private val scope: CoroutineS
                 val where = done[0].second
                 step(if (done.size == 1) t("Enregistré dans {0} : {1}", where, done[0].first.name) else t("{0} fichiers enregistrés dans {1}.", done.size, where), -1)
             } catch (_: InterruptedException) {
-                step("Arrêté. Rien n’a été enregistré.", -1)
+                step(t("Arrêté. Rien n’a été enregistré."), -1)
             } catch (e: CancellationException) {
                 stop()
                 throw e
@@ -144,7 +144,7 @@ class SaveController(private val context: Context, private val scope: CoroutineS
 
     private suspend fun images(p: PagePost, work: File): List<File> {
         val gate = Semaphore(6)
-        if (p.images.isEmpty()) throw IOException("Aucune image assez grande trouvée sur cette page.")
+        if (p.images.isEmpty()) throw IOException(t("Aucune image assez grande trouvée sur cette page."))
         val agent = android.webkit.WebSettings.getDefaultUserAgent(context)      // certains sites refusent un autre programme que le navigateur
         val got = withContext(Dispatchers.IO) {
             p.images.mapIndexed { i, u ->
@@ -161,7 +161,7 @@ class SaveController(private val context: Context, private val scope: CoroutineS
                 }
             }.awaitAll().filterNotNull()
         }
-        if (got.isEmpty()) throw IOException("Ce site n’a pas laissé enregistrer ses images.")
+        if (got.isEmpty()) throw IOException(t("Ce site n’a pas laissé enregistrer ses images."))
         return got
     }
 
@@ -174,14 +174,14 @@ class SaveController(private val context: Context, private val scope: CoroutineS
     fun openFile(s: SavedFile, toast: (String) -> Unit) {
         try {
             context.startActivity(
-                Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(s.uri), s.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Ouvrir avec")
+                Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(s.uri), s.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), t("Ouvrir avec"))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
             )
-        } catch (_: Exception) { toast("Aucune application ne peut ouvrir ce fichier.") }
+        } catch (_: Exception) { toast(t("Aucune application ne peut ouvrir ce fichier.")) }
     }
 
     fun openAll(toast: (String) -> Unit) {
-        try { context.startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { toast("Ouvrez l’application Fichiers du téléphone, dossier Téléchargements.") }
+        try { context.startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { toast(t("Ouvrez l’application Fichiers du téléphone, dossier Téléchargements.")) }
     }
 
     private fun step(text: String, p: Int) { status = text; percent = p }

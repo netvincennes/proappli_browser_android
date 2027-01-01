@@ -250,7 +250,7 @@ private fun AdForm(controller: BrowserController, b: BoardController, old: Listi
         Title(if (old == null) t("Publier une annonce") else t("Modifier l’annonce"))
         val can = Signer(controller)
         OutlinedTextField(title, { title = it.take(150) }, label = { Text(t("Titre")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(text, { text = it.take(8000) }, label = { Text("Description") }, minLines = 4, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(text, { text = it.take(8000) }, label = { Text(t("Description")) }, minLines = 4, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(price, { price = it.take(20) }, label = { Text(t("Prix (0 : gratuit)")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = price.isNotBlank() && Listings.number(price).isEmpty(), modifier = Modifier.fillMaxWidth())
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { ask = "currency" }) { Text(currency) }

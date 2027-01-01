@@ -1,5 +1,7 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.I18n
+import com.proappli.browser.data.t
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -58,7 +60,7 @@ fun WeatherScreen(controller: BrowserController) {
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Text("Météo", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(t("Météo"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         // Changer de ville en un geste
         if (controller.weatherSaved.size > 1) {
             Row(
@@ -78,18 +80,18 @@ fun WeatherScreen(controller: BrowserController) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    controller.weatherCityLabel.ifEmpty { "Aucune ville choisie" },
+                    controller.weatherCityLabel.ifEmpty { t("Aucune ville choisie") },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
                 if (controller.weatherLoading) {
-                    Text("Chargement…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(t("Chargement…"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             OutlinedButton(
                 onClick = { controller.refreshWeather() },
                 enabled = !controller.weatherLoading && controller.weatherCityLabel.isNotEmpty(),
-            ) { Text("Actualiser") }
+            ) { Text(t("Actualiser")) }
         }
         controller.weatherError?.let {
             Spacer(Modifier.height(4.dp))
@@ -110,20 +112,18 @@ fun WeatherScreen(controller: BrowserController) {
                     Text("$icon ${fmtTemp(current.optDouble("temperature_2m", Double.NaN))}", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     Text(desc, style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        "Ressenti ${fmtTemp(current.optDouble("apparent_temperature", Double.NaN))} · " +
-                            "Humidité ${current.optInt("relative_humidity_2m", 0)} % · " +
-                            "Vent ${current.optDouble("wind_speed_10m", 0.0).roundToInt()} km/h",
+                        t("Ressenti {0} · Humidité {1} % · Vent {2} km/h", fmtTemp(current.optDouble("apparent_temperature", Double.NaN)), current.optInt("relative_humidity_2m", 0), current.optDouble("wind_speed_10m", 0.0).roundToInt()),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     val aqi = snap.optJSONObject("air")?.optJSONObject("current")?.optInt("european_aqi", -1)?.takeIf { it >= 0 }
                     if (aqi != null) {
-                        Text("Qualité de l'air : ${Weather.aqiLabel(aqi)} (EAQI $aqi)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        Text(t("Qualité de l'air : {0} (EAQI {1})", Weather.aqiLabel(aqi), aqi), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Text("Prochains jours", style = MaterialTheme.typography.titleMedium)
+            Text(t("Prochains jours"), style = MaterialTheme.typography.titleMedium)
             Weather.dailyRows(forecast).forEach { d ->
                 val (label, ic) = Weather.weatherLabel(d.code)
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -140,7 +140,7 @@ fun WeatherScreen(controller: BrowserController) {
             val hourly = Weather.hourlyRows(forecast, 8)
             if (hourly.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
-                Text("Prochaines heures", style = MaterialTheme.typography.titleMedium)
+                Text(t("Prochaines heures"), style = MaterialTheme.typography.titleMedium)
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     hourly.forEach { h ->
                         Column {
@@ -154,19 +154,19 @@ fun WeatherScreen(controller: BrowserController) {
         } else if (controller.weatherCityLabel.isEmpty()) {
             Spacer(Modifier.height(8.dp))
             Text(
-                "Ajoutez une ville ci-dessous pour afficher sa météo.",
+                t("Ajoutez une ville ci-dessous pour afficher sa météo."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Spacer(Modifier.height(20.dp))
-        Text("Ajouter une ville", style = MaterialTheme.typography.titleMedium)
+        Text(t("Ajouter une ville"), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(4.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Ville (ex. Paris)") },
+                placeholder = { Text(t("Ville (ex. Paris)")) },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -177,7 +177,7 @@ fun WeatherScreen(controller: BrowserController) {
             )
             Spacer(Modifier.padding(horizontal = 3.dp))
             Button(onClick = { controller.searchWeather(query) }, enabled = query.isNotBlank() && !controller.weatherLoading) {
-                Text("Chercher")
+                Text(t("Chercher"))
             }
         }
         if (controller.weatherPlaces.isNotEmpty()) {
@@ -193,35 +193,35 @@ fun WeatherScreen(controller: BrowserController) {
         }
         if (controller.weatherSaved.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
-            Text("Mes villes", style = MaterialTheme.typography.titleMedium)
+            Text(t("Mes villes"), style = MaterialTheme.typography.titleMedium)
             controller.weatherSaved.toList().forEach { place ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(place.name, modifier = Modifier.weight(1f), fontSize = 13.sp)
                     TextButton(
                         onClick = { controller.removeWeatherPlace(place) },
-                        modifier = Modifier.semantics { contentDescription = "Retirer ${place.name}" },
-                    ) { Text("Retirer") }
+                        modifier = Modifier.semantics { contentDescription = t("Retirer {0}", place.name) },
+                    ) { Text(t("Retirer")) }
                 }
             }
         }
         Spacer(Modifier.height(16.dp))
         OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) {
-            Text("Retour à l'accueil")
+            Text(t("Retour à l'accueil"))
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            "Votre choix reste sur l'appareil, dans weather.json (même format que sur le bureau).",
+            t("Votre choix reste sur l'appareil, dans weather.json (même format que sur le bureau)."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        TextButton(onClick = { controller.openInternal(controller.activeTabId, "pb://about?credits=1") }) { Text("Sources et crédits") }
+        TextButton(onClick = { controller.openInternal(controller.activeTabId, "pb://about?credits=1") }) { Text(t("Sources et crédits")) }
     }
 }
 
 private fun fmtTemp(v: Double?): String = if (v == null || v.isNaN()) "—" else "${v.roundToInt()} °C"
 
 private fun prettyDate(iso: String): String = try {
-    LocalDate.parse(iso).format(DateTimeFormatter.ofPattern("EEE dd/MM", Locale.FRENCH))
+    LocalDate.parse(iso).format(DateTimeFormatter.ofPattern("EEE dd/MM", I18n.locale))
 } catch (_: Exception) {
     iso
 }

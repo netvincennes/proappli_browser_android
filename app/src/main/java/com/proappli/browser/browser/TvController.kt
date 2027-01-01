@@ -1,5 +1,7 @@
 package com.proappli.browser.browser
 
+import com.proappli.browser.data.I18n
+import com.proappli.browser.data.t
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -95,9 +97,9 @@ class TvController(
         if (c.isNotEmpty()) countries = c
         sources.clear()
         sources.add(TvSource("favs", "★ Mes favoris", "Mes choix"))
-        sources.add(TvSource("mine", "Mes chaînes ajoutées", "Mes choix"))
+        sources.add(TvSource("mine", t("Mes chaînes ajoutées"), "Mes choix"))
         store.lists.forEach { sources.add(TvSource("l:" + it.first, it.second, "Mes choix")) }
-        Iptv.PACKS.forEach { (code, p) -> sources.add(TvSource(code, p.first, p.second)) }
+        Iptv.PACKS.forEach { (code, p) -> sources.add(TvSource(code, I18n.text(p.first), I18n.text(p.second))) }
         sources.addAll(countries)
         favorites.clear()
         store.favs.forEach { favorites[it.key] = true }
@@ -116,15 +118,15 @@ class TvController(
         checking?.cancel()
         channels.clear()
         busy = true
-        status = "Chargement des chaînes…"
+        status = t("Chargement des chaînes…")
         loading = scope.launch {
             val r = withContext(Dispatchers.IO) { runCatching { store.channels(src) } }
             busy = false
             r.onSuccess { l ->
                 channels.addAll(l)
-                status = if (l.isEmpty()) "Rien ici pour le moment. Ajoutez une chaîne en favori avec ★, ou un flux en bas de la page." else ""
+                status = if (l.isEmpty()) t("Rien ici pour le moment. Ajoutez une chaîne en favori avec ★, ou un flux en bas de la page.") else ""
                 check(l)
-            }.onFailure { status = (it as? TvException)?.message ?: "Aucune chaîne libre connue ici, ou liste inaccessible." }
+            }.onFailure { status = (it as? TvException)?.message ?: t("Aucune chaîne libre connue ici, ou liste inaccessible.") }
         }
     }
 
@@ -170,27 +172,27 @@ class TvController(
     private fun count(list: List<TvChannel>, rest: Int) {
         if (list.isEmpty()) return
         val good = list.count { works[it.key] == true }
-        status = "$good chaîne${if (good > 1) "s marchent" else " marche"} sur ${list.size}" +
-            (if (channels.size > list.size && query.isEmpty()) " vérifiées (${channels.size} dans la liste ; cherchez un mot pour les autres)" else "") +
-            if (rest > 0) ". Vérification : encore $rest." else "."
+        status = t("{0} chaîne(s) en marche sur {1}", good, list.size) +
+            (if (channels.size > list.size && query.isEmpty()) t(" vérifiées ({0} dans la liste ; cherchez un mot pour les autres)", channels.size) else "") +
+            if (rest > 0) t(". Vérification : encore {0}.", rest) else "."
     }
 
     fun toggleFavorite(c: TvChannel, private: Boolean) {
-        if (private) { toast("En navigation privée, rien n’est enregistré."); return }
+        if (private) { toast(t("En navigation privée, rien n’est enregistré.")); return }
         val on = store.toggleFavMemory(c)
         if (on) favorites[c.key] = true else favorites.remove(c.key)
         if (source == "favs") { channels.clear(); channels.addAll(store.favs) }
         scope.launch(Dispatchers.IO) { runCatching { store.save() } }
-        toast(if (on) "${c.name} : ajoutée aux favoris" else "${c.name} : retirée des favoris")
+        toast(if (on) t("{0} : ajoutée aux favoris", c.name) else t("{0} : retirée des favoris", c.name))
     }
 
     fun add(name: String, address: String, private: Boolean, done: () -> Unit) {
-        if (private) { toast("En navigation privée, rien n’est enregistré."); return }
-        status = "Vérification de l’adresse…"
+        if (private) { toast(t("En navigation privée, rien n’est enregistré.")); return }
+        status = t("Vérification de l’adresse…")
         scope.launch {
             withContext(Dispatchers.IO) { runCatching { store.add(name, address) } }
-                .onSuccess { (where, n) -> refreshSources(emptyList()); toast("Ajouté : $n chaîne${if (n > 1) "s" else ""}"); done(); show(where) }
-                .onFailure { status = it.message ?: "Ajout impossible"; toast(status) }
+                .onSuccess { (where, n) -> refreshSources(emptyList()); toast(t("Ajouté : {0} chaîne(s)", n)); done(); show(where) }
+                .onFailure { status = it.message ?: t("Ajout impossible"); toast(status) }
         }
     }
 
@@ -224,7 +226,7 @@ class TvController(
         url = left.firstOrNull() ?: run {
             works[c.key] = false
             player?.stop()
-            playStatus = "${c.name} ne répond pas en ce moment."
+            playStatus = t("{0} ne répond pas en ce moment.", c.name)
             return
         }
         left = left.drop(1)
@@ -258,7 +260,7 @@ class TvController(
                 if (playing == null) return
                 when (state) {
                     Player.STATE_READY -> { timer?.cancel(); store.mark(url, true); playing?.let { works[it.key] = true }; playStatus = "En direct" }
-                    Player.STATE_BUFFERING -> if (playStatus == "En direct") playStatus = "Chargement…"
+                    Player.STATE_BUFFERING -> if (playStatus == "En direct") playStatus = t("Chargement…")
                     Player.STATE_ENDED -> failed()
                 }
             }

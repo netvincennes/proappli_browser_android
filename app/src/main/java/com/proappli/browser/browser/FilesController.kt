@@ -1,5 +1,6 @@
 package com.proappli.browser.browser
 
+import com.proappli.browser.data.t
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -76,7 +77,7 @@ class FilesController(
         try {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         } catch (_: SecurityException) {
-            toast("Android n’a pas donné l’accès à ce dossier.")
+            toast(t("Android n’a pas donné l’accès à ce dossier."))
             return
         }
         root = uri.toString()
@@ -98,13 +99,13 @@ class FilesController(
             folder = f
             books.folder = f
             if (f == null) {
-                status = "Votre dossier est introuvable. Rebranchez la carte mémoire, ou choisissez un autre dossier."
+                status = t("Votre dossier est introuvable. Rebranchez la carte mémoire, ou choisissez un autre dossier.")
                 return@launch
             }
             status = ""
             reloadBookmarks()
             books.sync()
-            if (create) toast("Votre dossier est prêt.")
+            if (create) toast(t("Votre dossier est prêt."))
             show("")
         }
     }
@@ -147,7 +148,7 @@ class FilesController(
             val l = withContext(IO) { runCatching { f.saveBookmarks(mine) }.getOrNull() }
             if (mark != changes) return@launch      // un changement plus récent suit
             if (l == null) {
-                toast("Dossier introuvable : ce changement y sera écrit plus tard.")
+                toast(t("Dossier introuvable : ce changement y sera écrit plus tard."))
             } else {
                 pending = false
                 saveConfig()
@@ -174,7 +175,7 @@ class FilesController(
             busy = false
             entries.clear()
             if (l == null) {
-                status = "Dossier introuvable."
+                status = t("Dossier introuvable.")
                 if (p.isNotEmpty()) show("")
                 return@launch
             }
@@ -200,13 +201,13 @@ class FilesController(
         found = words.trim()
         job?.cancel()
         busy = true
-        status = "Recherche…"
+        status = t("Recherche…")
         entries.clear()
         job = scope.launch {
             val me = this
             val l = withContext(IO) { f.search(words) { !me.isActive } }
             busy = false
-            status = "${l.size} fichier${if (l.size > 1) "s" else ""} trouvé${if (l.size > 1) "s" else ""}."
+            status = t("{0} fichier(s) trouvé(s).", l.size)
             entries.addAll(l)
         }
     }
@@ -220,11 +221,11 @@ class FilesController(
             e.path.startsWith("books/") && books.byPath(e.path) != null -> { books.open(books.byPath(e.path)!!); openBook() }
             name.endsWith(".url") -> scope.launch {
                 val b = withContext(IO) { f.tree.read(e.path, 64 * 1024)?.let { UserFolder.readUrl(it, "x") } }
-                if (b != null && Regex("https?://.*", RegexOption.IGNORE_CASE).matches(b.url)) openUrl(b.url) else toast("Ce lien ne peut pas être ouvert.")
+                if (b != null && Regex("https?://.*", RegexOption.IGNORE_CASE).matches(b.url)) openUrl(b.url) else toast(t("Ce lien ne peut pas être ouvert."))
             }
             UserFolder.isText(name) && e.size <= MAX_TEXT -> scope.launch {
                 val t = withContext(IO) { f.tree.read(e.path, MAX_TEXT) }
-                if (t == null) toast("Fichier illisible.") else text = e.path to t.toString(Charsets.UTF_8)
+                if (t == null) toast(t("Fichier illisible.")) else text = e.path to t.toString(Charsets.UTF_8)
             }
             else -> openWith(e.path)
         }
@@ -236,11 +237,11 @@ class FilesController(
         val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(p.substringAfterLast('.', "").lowercase()) ?: if (UserFolder.isText(p)) "text/plain" else "*/*"
         try {
             context.startActivity(
-                Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Ouvrir avec")
+                Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), t("Ouvrir avec"))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
             )
         } catch (_: Exception) {
-            toast("Aucune application ne peut ouvrir ce fichier.")
+            toast(t("Aucune application ne peut ouvrir ce fichier."))
         }
     }
 
@@ -249,14 +250,14 @@ class FilesController(
     private fun change(ok: String, after: String = path, f: (UserFolder) -> Unit) {
         val dir = folder ?: return
         scope.launch {
-            withContext(IO) { runCatching { f(dir) } }.onSuccess { toast(ok) }.onFailure { toast(it.message ?: "Action impossible.") }
+            withContext(IO) { runCatching { f(dir) } }.onSuccess { toast(ok) }.onFailure { toast(it.message ?: t("Action impossible.")) }
             show(after)
             if (after.startsWith("books")) books.sync()
             if (after.startsWith("bookmarks")) reloadBookmarks()
         }
     }
 
-    fun newProject(name: String) = change("Projet créé", "documents") { it.newProject(name) }
+    fun newProject(name: String) = change(t("Projet créé"), "documents") { it.newProject(name) }
 
     /** Écrit un texte dans Projets et documents, sans rien remplacer. Renvoie son chemin, ou null. */
     suspend fun saveDocument(name: String, text: String): String? {
@@ -271,7 +272,7 @@ class FilesController(
     /** Affiche un texte de l'application. */
     fun read(p: String) {
         val f = folder ?: return
-        scope.launch { val t = withContext(IO) { f.tree.read(p, MAX_TEXT) }; if (t == null) toast("Fichier illisible.") else text = p to t.toString(Charsets.UTF_8) }
+        scope.launch { val t = withContext(IO) { f.tree.read(p, MAX_TEXT) }; if (t == null) toast(t("Fichier illisible.")) else text = p to t.toString(Charsets.UTF_8) }
     }
 
     /** Adresse Android d'un fichier du dossier, pour le lire sans le copier. */
@@ -284,24 +285,24 @@ class FilesController(
         null
     } ?: "fichier"
 
-    fun rename(e: FileEntry, name: String) = change("Renommé") { f ->
+    fun rename(e: FileEntry, name: String) = change(t("Renommé")) { f ->
         var n = UserFolder.cleanName(name, "")
-        if (n.isEmpty()) throw IOException("Donnez un nom.")
+        if (n.isEmpty()) throw IOException(t("Donnez un nom."))
         val ext = if (e.dir || '.' !in e.name) "" else "." + e.name.substringAfterLast('.')
         if (!n.endsWith(ext, true)) n += ext
         val dir = e.path.substringBeforeLast('/', "")
-        if (f.tree.list(dir)?.any { it.name.equals(n, true) && it.name != e.name } == true) throw IOException("« $n » existe déjà.")
-        if (!f.tree.rename(e.path, n)) throw IOException("Impossible de renommer.")
+        if (f.tree.list(dir)?.any { it.name.equals(n, true) && it.name != e.name } == true) throw IOException(t("« {0} » existe déjà.", n))
+        if (!f.tree.rename(e.path, n)) throw IOException(t("Impossible de renommer."))
     }
 
-    fun delete(e: FileEntry) = change("Effacé") { if (!it.tree.delete(e.path)) throw IOException("Impossible d’effacer.") }
+    fun delete(e: FileEntry) = change(t("Effacé")) { if (!it.tree.delete(e.path)) throw IOException(t("Impossible d’effacer.")) }
 
     fun import(uri: Uri) {
         val name = nameOf(uri)
         val dir = path
-        change("Fichier ajouté") { f ->
-            val data = context.contentResolver.openInputStream(uri)?.use { com.proappli.browser.data.BookReader.readLimited(it, MAX_IMPORT) } ?: throw IOException("Fichier illisible.")
-            f.tree.create(dir, f.freeName(dir, UserFolder.cleanName(name, "fichier")), data) ?: throw IOException("Copie impossible.")
+        change(t("Fichier ajouté")) { f ->
+            val data = context.contentResolver.openInputStream(uri)?.use { com.proappli.browser.data.BookReader.readLimited(it, MAX_IMPORT) } ?: throw IOException(t("Fichier illisible."))
+            f.tree.create(dir, f.freeName(dir, UserFolder.cleanName(name, "fichier")), data) ?: throw IOException(t("Copie impossible."))
         }
     }
 

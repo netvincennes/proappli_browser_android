@@ -1,5 +1,7 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.I18n
+import com.proappli.browser.data.t
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -68,10 +70,9 @@ fun PlayScreen(controller: BrowserController) {
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Text("Jeux ProAppli", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(t("Jeux ProAppli"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(
-            "Les jeux se chargent depuis proappli.com. Sur les jeux ProAppli, votre pseudo, " +
-                "votre npub et votre avatar sont reconnus via votre identité Nostr" +
+            t("Les jeux se chargent depuis proappli.com. Sur les jeux ProAppli, votre pseudo, votre npub et votre avatar sont reconnus via votre identité Nostr") +
                 (ident?.let { " (${it.label})" } ?: "") + ".",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -93,9 +94,9 @@ fun PlayScreen(controller: BrowserController) {
                     Text(game.icon, fontSize = 24.sp)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(game.name, fontWeight = FontWeight.Medium)
+                        Text(I18n.text(game.name), fontWeight = FontWeight.Medium)
                         Text(
-                            game.desc,
+                            I18n.text(game.desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -108,10 +109,10 @@ fun PlayScreen(controller: BrowserController) {
         OutlinedButton(
             onClick = { controller.navigate(controller.activeTabId, "https://proappli.com/_play/") },
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Tous les jeux (proappli.com/_play/)") }
+        ) { Text(t("Tous les jeux (proappli.com/_play/)")) }
         Spacer(Modifier.height(6.dp))
         OutlinedButton(onClick = { controller.goHome() }, modifier = Modifier.fillMaxWidth()) {
-            Text("Retour à l'accueil")
+            Text(t("Retour à l'accueil"))
         }
     }
 }
