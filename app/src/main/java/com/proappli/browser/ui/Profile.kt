@@ -60,7 +60,7 @@ fun ProfileAvatar(
     size: Dp = 32.dp,
     modifier: Modifier = Modifier,
 ) {
-    val desc = if (identity == null) t("Anonyme (aucune clé)") else "Profil ${identity.label}"
+    val desc = if (identity == null) t("Anonyme (aucune clé)") else t("Profil {0}", identity.label)
     if (identity == null) {
         Box(
             modifier = modifier

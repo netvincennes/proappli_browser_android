@@ -1,5 +1,6 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.I18n
 import com.proappli.browser.data.t
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -127,7 +128,7 @@ fun NewsScreen(controller: BrowserController) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(f.name, fontSize = 13.sp)
-                    Text(f.category, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(I18n.text(f.category), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TextButton(onClick = { controller.addNewsFeed(f.name, f.url) }) { Text(t("Ajouter")) }
             }

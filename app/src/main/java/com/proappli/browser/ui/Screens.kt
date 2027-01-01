@@ -388,8 +388,8 @@ fun SettingsScreen(controller: BrowserController) {
         Spacer(Modifier.height(12.dp))
 
         Text(t("Protection"), style = MaterialTheme.typography.titleMedium)
-        ProtectionOption(controller, "standard", "Standard", t("Blocage des publicités et pisteurs, nettoyage des paramètres de suivi."))
-        ProtectionOption(controller, "strict", "Strict", t("Comme Standard + passage forcé en HTTPS des adresses saisies ou suivies."))
+        ProtectionOption(controller, "standard", t("Standard"), t("Blocage des publicités et pisteurs, nettoyage des paramètres de suivi."))
+        ProtectionOption(controller, "strict", t("Strict"), t("Comme Standard + passage forcé en HTTPS des adresses saisies ou suivies."))
         ProtectionOption(controller, "off", t("Désactivé"), t("Aucun blocage ni nettoyage d'URL."))
         Spacer(Modifier.height(6.dp))
         SwitchRow(
@@ -415,7 +415,7 @@ fun SettingsScreen(controller: BrowserController) {
         Text(t("Thème"), style = MaterialTheme.typography.titleMedium)
         ThemeOption(controller, "auto", t("Système (clair / sombre)"), null)
         themes.forEach { theme ->
-            ThemeOption(controller, theme.id, theme.name, theme.accent)
+            ThemeOption(controller, theme.id, I18n.text(theme.name), theme.accent)
         }
 
         Spacer(Modifier.height(12.dp))

@@ -81,7 +81,7 @@ fun MyAddresses(controller: BrowserController) {
             Column(Modifier.padding(12.dp)) {
                 Text(ident.label + if (ident.id == active?.id) t(" (compte utilisé)") else "", fontWeight = FontWeight.Medium)
                 OutlinedButton(onClick = { opened = if (open) null else ident.id }, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (open) t("Fermer") else "Donner mon adresse (QR code, SMS, e-mail…)")
+                    Text(if (open) t("Fermer") else t("Donner mon adresse (QR code, SMS, e-mail…)"))
                 }
                 if (open) {
                     AddressCard(controller, ident.npub, mine = true)

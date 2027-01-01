@@ -490,7 +490,7 @@ object BookSearch {
             val id = Regex("/ebooks/(\\d+)\\.opds").find(tag("id"))?.groupValues?.get(1) ?: return@mapNotNull null
             BookResult(
                 "gutenberg:$id", tag("title").replace(Regex("\\s*\\((French|Spanish|German|Italian|Portuguese)\\)$"), ""), tag("content"),
-                lang, "Projet Gutenberg", "https://www.gutenberg.org/ebooks/$id", direct = true,
+                lang, t("Projet Gutenberg"), "https://www.gutenberg.org/ebooks/$id", direct = true,
             )
         }.toList()
 

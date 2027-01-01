@@ -1,5 +1,6 @@
 package com.proappli.browser.browser
 
+import com.proappli.browser.data.I18n
 import com.proappli.browser.data.t
 import android.app.Notification
 import android.app.NotificationChannel
@@ -17,11 +18,11 @@ import com.proappli.browser.R
 
 /** Travaux longs qui continuent quand l'écran s'éteint ou qu'on change d'application. Le travail lui-même est dans le contrôleur. */
 class TranscribeService : WorkService(TranscribeService) {
-    companion object : Work(71, "transcription", "Transcription", { TranscribeService::class.java })
+    companion object : Work(71, "transcription", t("Transcription"), { TranscribeService::class.java })
 }
 
 class SaveService : WorkService(SaveService) {
-    companion object : Work(72, "enregistrer", "Enregistrement", { SaveService::class.java })
+    companion object : Work(72, "enregistrer", t("Enregistrement"), { SaveService::class.java })
 }
 
 /** Notification avec avancement et bouton Arrêter. id et channel : propres à chaque travail. */
@@ -39,7 +40,7 @@ open class Work(val id: Int, val channel: String, val label: String, private val
 
     fun notification(c: Context, text: String, percent: Int): Notification {
         (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
-            .createNotificationChannel(NotificationChannel(channel, label, NotificationManager.IMPORTANCE_LOW))
+            .createNotificationChannel(NotificationChannel(channel, I18n.text(label), NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(c, 1, Intent(c, service()).setAction(WorkService.STOP), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(c, channel).setSmallIcon(R.mipmap.ic_launcher).setContentTitle(text).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
@@ -53,7 +54,7 @@ abstract class WorkService(private val work: Work) : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val n = work.notification(this, "${work.label} en cours", -1)
+        val n = work.notification(this, t("{0} en cours", I18n.text(work.label)), -1)
         if (Build.VERSION.SDK_INT >= 29) startForeground(work.id, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(work.id, n)
         if (intent?.action == STOP || work.cancel == null) { work.cancel?.invoke(); stopSelf(); return START_NOT_STICKY }
         if (lock == null) lock = (getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "proappli:" + work.channel).apply { acquire(6 * 3600 * 1000L) }

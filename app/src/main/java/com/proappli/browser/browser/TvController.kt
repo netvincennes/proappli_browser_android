@@ -96,9 +96,9 @@ class TvController(
     private fun refreshSources(c: List<TvSource>) {
         if (c.isNotEmpty()) countries = c
         sources.clear()
-        sources.add(TvSource("favs", "★ Mes favoris", "Mes choix"))
-        sources.add(TvSource("mine", t("Mes chaînes ajoutées"), "Mes choix"))
-        store.lists.forEach { sources.add(TvSource("l:" + it.first, it.second, "Mes choix")) }
+        sources.add(TvSource("favs", t("★ Mes favoris"), t("Mes choix")))
+        sources.add(TvSource("mine", t("Mes chaînes ajoutées"), t("Mes choix")))
+        store.lists.forEach { sources.add(TvSource("l:" + it.first, it.second, t("Mes choix"))) }
         Iptv.PACKS.forEach { (code, p) -> sources.add(TvSource(code, I18n.text(p.first), I18n.text(p.second))) }
         sources.addAll(countries)
         favorites.clear()
@@ -230,7 +230,7 @@ class TvController(
             return
         }
         left = left.drop(1)
-        playStatus = "Connexion…"
+        playStatus = t("Connexion…")
         val p = player ?: build().also { player = it }
         p.setMediaItem(
             MediaItem.Builder().setUri(url).apply { if (".m3u8" in url || "." !in url.substringAfterLast('/')) setMimeType("application/x-mpegURL") }.build()
@@ -259,8 +259,8 @@ class TvController(
             override fun onPlaybackStateChanged(state: Int) {
                 if (playing == null) return
                 when (state) {
-                    Player.STATE_READY -> { timer?.cancel(); store.mark(url, true); playing?.let { works[it.key] = true }; playStatus = "En direct" }
-                    Player.STATE_BUFFERING -> if (playStatus == "En direct") playStatus = t("Chargement…")
+                    Player.STATE_READY -> { timer?.cancel(); store.mark(url, true); playing?.let { works[it.key] = true }; playStatus = t("En direct") }
+                    Player.STATE_BUFFERING -> if (playStatus == t("En direct")) playStatus = t("Chargement…")
                     Player.STATE_ENDED -> failed()
                 }
             }

@@ -152,7 +152,7 @@ private fun RadioList(controller: BrowserController) {
                     if (station.country.isNotEmpty()) append(station.country)
                     if (playing) {
                         if (isNotEmpty()) append(" · ")
-                        append("En lecture")
+                        append(t("En lecture"))
                     }
                 }
                 if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

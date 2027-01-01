@@ -137,7 +137,7 @@ private fun BooksHome(controller: BrowserController, books: BooksController) {
                         val fav = mine?.favorite == true
                         OutlinedButton(
                             onClick = { books.toggleFavorite(r) }, modifier = Modifier.named((if (fav) t("Retirer des favoris : ") else t("Ajouter aux favoris : ")) + r.title),
-                        ) { Text(if (fav) t("★ Favori") else "☆ Favori") }
+                        ) { Text(if (fav) t("★ Favori") else t("☆ Favori")) }
                         TextButton(onClick = { controller.newTab(url = r.page) }, modifier = Modifier.named(t("Voir la page dans un nouvel onglet : {0}", r.title))) { Text(t("Voir la page")) }
                     }
                 }
@@ -183,7 +183,7 @@ private fun BooksHome(controller: BrowserController, books: BooksController) {
                     }
                     OutlinedButton(
                         onClick = { books.toggleFavorite(b) }, modifier = Modifier.named((if (b.favorite) t("Retirer des favoris : ") else t("Ajouter aux favoris : ")) + b.title),
-                    ) { Text(if (b.favorite) t("★ Favori") else "☆ Favori") }
+                    ) { Text(if (b.favorite) t("★ Favori") else t("☆ Favori")) }
                     TextButton(onClick = { toDelete = b }, modifier = Modifier.named(t("Supprimer : {0}", b.title))) { Text(t("Supprimer")) }
                 }
             }

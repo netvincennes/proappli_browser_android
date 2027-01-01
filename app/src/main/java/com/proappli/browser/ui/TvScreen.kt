@@ -137,7 +137,7 @@ private fun ChannelRow(tv: TvController, c: TvChannel, private: Boolean) {
         TextButton(onClick = { tv.toggleFavorite(c, private) }, modifier = Modifier.named((if (fav) t("Retirer des favoris : ") else t("Ajouter aux favoris : ")) + c.name)) {
             Text(if (fav) "★" else "☆", fontSize = 20.sp)
         }
-        Button(onClick = { tv.play(c) }, modifier = Modifier.named("Regarder ${c.name}")) { Text("▶") }
+        Button(onClick = { tv.play(c) }, modifier = Modifier.named(t("Regarder {0}", c.name))) { Text("▶") }
     }
     if (tv.source == "mine" && !private) TextButton(onClick = { tv.remove(c) }, modifier = Modifier.named(t("Retirer {0}", c.name))) { Text(t("Retirer")) }
     HorizontalDivider()
@@ -211,7 +211,7 @@ private fun FullscreenTv(controller: BrowserController, tv: TvController) {
             TextButton(onClick = { bar++; tv.zap(1) }, modifier = Modifier.named(t("Chaîne suivante"))) { Text(t("Chaîne ▶"), color = Color.White) }
             TextButton(onClick = { controller.exitImmersive() }) { Text(t("Quitter le plein écran"), color = Color.White) }
         }
-        if (tv.playStatus != "En direct") Text(
+        if (tv.playStatus != t("En direct")) Text(
             tv.playStatus, color = Color.White, modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp).semantics { liveRegion = LiveRegionMode.Polite },
         )
     }

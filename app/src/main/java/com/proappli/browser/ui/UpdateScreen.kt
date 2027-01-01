@@ -117,7 +117,7 @@ fun UpdateScreen(controller: BrowserController) {
 }
 
 private fun formatSize(bytes: Long): String {
-    if (bytes <= 0) return "taille inconnue"
+    if (bytes <= 0) return t("taille inconnue")
     return if (bytes >= 1024 * 1024) String.format(Locale.getDefault(), t("%.1f Mo"), bytes / 1048576.0)
     else String.format(Locale.getDefault(), t("%.0f Ko"), bytes / 1024.0)
 }

@@ -1,5 +1,6 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.I18n
 import com.proappli.browser.data.t
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -84,7 +85,7 @@ fun FeedbackDialog(controller: BrowserController) {
                                 selected = kind == option,
                                 onClick = { kind = option },
                             )
-                            Text(option, style = MaterialTheme.typography.bodySmall)
+                            Text(I18n.text(option), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }

@@ -1,5 +1,6 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.I18n
 import com.proappli.browser.data.t
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -135,10 +136,10 @@ private fun NewsSources(controller: BrowserController, isPrivate: Boolean) {
             t("Autres sources, sans s'abonner"), style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.padding(top = 8.dp).semantics { heading() },
         )
-        search.others(mine, controller.newsCatalog).groupBy { it.category.ifBlank { "Autres" } }.forEach { (category, feeds) ->
+        search.others(mine, controller.newsCatalog).groupBy { it.category.ifBlank { t("Autres") } }.forEach { (category, feeds) ->
             val ticked = feeds.count { it.url in choices.on }
             val isOpen = category in openCategories
-            Fold("$category (" + feeds.size + (if (ticked > 0) ", " + t("{0} cochée(s)", ticked) else "") + ")", isOpen) {
+            Fold(I18n.text(category) + " (" + feeds.size + (if (ticked > 0) ", " + t("{0} cochée(s)", ticked) else "") + ")", isOpen) {
                 openCategories = if (isOpen) openCategories - category else openCategories + category
             }
             if (isOpen) feeds.forEach { f -> Tick(f.name, f.url in choices.on) { search.tickOther(isPrivate, f.url, it) } }

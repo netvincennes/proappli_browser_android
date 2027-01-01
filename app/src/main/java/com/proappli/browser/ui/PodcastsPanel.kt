@@ -1,5 +1,6 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.I18n
 import com.proappli.browser.data.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -145,15 +146,15 @@ private fun Lists(controller: BrowserController, isPrivate: Boolean) {
         OutlinedButton(onClick = { pods.clearSearch(); words = "" }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text(t("Effacer la recherche")) }
     }
 
-    Title("Mes podcasts")
+    Title(t("Mes podcasts"))
     if (pods.mine.isEmpty()) Note(t("Aucun abonnement. Touchez un podcast de la liste pour l'écouter, avec ou sans abonnement."))
     pods.mine.forEach { PodcastRow(controller, it, isPrivate) }
 
-    Title("Podcasts connus")
+    Title(t("Podcasts connus"))
     pods.catalog.groupBy { it.category }.forEach { (name, rows) ->
         val open = category == name
         TextButton(onClick = { category = if (open) "" else name }, modifier = Modifier.fillMaxWidth()) {
-            Text((if (open) "▼ " else "▶ ") + "$name (${rows.size})", modifier = Modifier.fillMaxWidth().semantics { contentDescription = "$name, ${rows.size} podcasts, " + if (open) t("ouvert") else t("fermé") })
+            Text((if (open) "▼ " else "▶ ") + "${I18n.text(name)} (${rows.size})", modifier = Modifier.fillMaxWidth().semantics { contentDescription = "${I18n.text(name)}, ${rows.size} podcasts, " + if (open) t("ouvert") else t("fermé") })
         }
         if (open) rows.forEach { PodcastRow(controller, it, isPrivate) }
     }

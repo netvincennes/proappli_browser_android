@@ -205,7 +205,7 @@ fun ZapsScreen(controller: BrowserController) {
                             modifier = Modifier.weight(1f),
                         ) { Text(t("Ouvrir le portefeuille")) }
                         OutlinedButton(
-                            onClick = { controller.copyToClipboard("facture Lightning", z.invoice) },
+                            onClick = { controller.copyToClipboard(t("facture Lightning"), z.invoice) },
                             modifier = Modifier.weight(1f),
                         ) { Text(t("Copier")) }
                     }

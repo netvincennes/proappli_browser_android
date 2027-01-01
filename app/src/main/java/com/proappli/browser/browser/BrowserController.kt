@@ -512,7 +512,7 @@ class BrowserController(val activity: Activity) {
         InternalPage.HISTORY -> t("Historique")
         InternalPage.SETTINGS -> t("Paramètres")
         InternalPage.NOSTR -> t("Identité Nostr")
-        InternalPage.UNAVAILABLE -> "Page indisponible"
+        InternalPage.UNAVAILABLE -> t("Page indisponible")
     }
 
     // ------------------------------------------------------------------ onglets
@@ -932,7 +932,7 @@ class BrowserController(val activity: Activity) {
     fun shareAddress(npub: String) {
         try {
             val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                .putExtra(Intent.EXTRA_SUBJECT, "Mon adresse Private Browser")
+                .putExtra(Intent.EXTRA_SUBJECT, t("Mon adresse Private Browser"))
                 .putExtra(Intent.EXTRA_TEXT, addressMessage(npub))
             activity.startActivity(Intent.createChooser(send, t("Partager mon adresse")))
         } catch (_: Exception) {
@@ -947,7 +947,7 @@ class BrowserController(val activity: Activity) {
             activity.startActivity(
                 Intent(Intent.ACTION_SENDTO, Uri.parse(scheme))
                     .putExtra("sms_body", message)
-                    .putExtra(Intent.EXTRA_SUBJECT, "Mon adresse Private Browser")
+                    .putExtra(Intent.EXTRA_SUBJECT, t("Mon adresse Private Browser"))
                     .putExtra(Intent.EXTRA_TEXT, message)
             )
         } catch (_: Exception) {
@@ -1528,7 +1528,7 @@ class BrowserController(val activity: Activity) {
             } finally {
                 feedLoading = false
             }
-            if (manual && feedStatus?.contains("Relais injoignables") == true) toast(feedStatus!!)
+            if (manual && feedStatus?.contains(t("Relais injoignables")) == true) toast(feedStatus!!)
         }
     }
 
@@ -1619,7 +1619,7 @@ class BrowserController(val activity: Activity) {
                 }
                 val ok = results.count { it.ok }
                 feedStatus = if (ok > 0) t("Note republiée sur {0}/{1} relais", ok, results.size) else t("Republication refusée par les relais")
-                toast(if (ok > 0) t("Note republiée") else "Republication impossible")
+                toast(if (ok > 0) t("Note republiée") else t("Republication impossible"))
             } catch (e: Exception) {
                 toast(t("Republication impossible : {0}", e.message ?: t("erreur")))
             }
@@ -1671,7 +1671,7 @@ class BrowserController(val activity: Activity) {
                     toast(t("Publication impossible"))
                 }
             } catch (e: Exception) {
-                feedStatus = "Publication impossible : ${e.message ?: t("erreur")}"
+                feedStatus = t("Publication impossible : {0}", e.message ?: t("erreur"))
                 toast(t("Publication impossible"))
             } finally {
                 feedPublishing = false
@@ -1783,7 +1783,7 @@ class BrowserController(val activity: Activity) {
                     toast(t("Publication impossible"))
                 }
             } catch (e: Exception) {
-                profileStatus = "Publication impossible : ${e.message ?: t("erreur")}"
+                profileStatus = t("Publication impossible : {0}", e.message ?: t("erreur"))
                 toast(t("Publication impossible"))
             } finally {
                 profilePublishing = false
@@ -1832,7 +1832,7 @@ class BrowserController(val activity: Activity) {
                 zapResult = res
                 zapError = null
             } catch (e: Exception) {
-                zapError = e.message ?: "Zap impossible"
+                zapError = e.message ?: t("Zap impossible")
                 zapResult = null
             } finally {
                 zapWorking = false
@@ -2064,7 +2064,7 @@ class BrowserController(val activity: Activity) {
                     toast(t("Envoi impossible"))
                 }
             } catch (e: Exception) {
-                dmStatus = "Envoi impossible : ${e.message ?: t("erreur")}"
+                dmStatus = t("Envoi impossible : {0}", e.message ?: t("erreur"))
                 toast(t("Envoi impossible"))
             } finally {
                 dmSending = false
@@ -2110,7 +2110,7 @@ class BrowserController(val activity: Activity) {
                 results = relayClient.publish(relays, ev, 9000)
                 event = ev
             } catch (e: Exception) {
-                return SendDmResult("Envoi impossible : ${e.message ?: t("erreur")}", false, emptyMap())
+                return SendDmResult(t("Envoi impossible : {0}", e.message ?: t("erreur")), false, emptyMap())
             }
         }
         val ok = results.any { it.ok }
@@ -2560,8 +2560,8 @@ class BrowserController(val activity: Activity) {
             newsLoading = false
             newsStatus = when {
                 res.first.isEmpty() -> t("Aucun article reçu ({0} flux en échec)", res.second)
-                res.second > 0 -> "${res.first.size} article(s) — ${res.second} flux injoignable(s)"
-                else -> "${res.first.size} article(s) depuis ${feeds.size} flux"
+                res.second > 0 -> t("{0} article(s) — {1} flux injoignable(s)", res.first.size, res.second)
+                else -> t("{0} article(s) depuis {1} flux", res.first.size, feeds.size)
             }
         }
     }
@@ -2926,7 +2926,7 @@ class BrowserController(val activity: Activity) {
                 zapResult = res
                 zapError = null
             } catch (e: Exception) {
-                zapError = e.message ?: "Zap impossible"
+                zapError = e.message ?: t("Zap impossible")
                 zapResult = null
             } finally {
                 zapWorking = false
@@ -3727,7 +3727,7 @@ class BrowserController(val activity: Activity) {
                     val excerpt = if (content.length > 400) content.take(400) + "…" else content
                     val what = t("signer en votre nom : ") +
                         (Nip07Script.KIND_LABELS[kind] ?: t("un événement de type {0}", kind))
-                    val detail = if (excerpt.isNotEmpty()) "Contenu : $excerpt" else ""
+                    val detail = if (excerpt.isNotEmpty()) t("Contenu : {0}", excerpt) else ""
                     val ok = if (site == "pb" && !sensitive) true
                     else askNip07(site, what, detail, allowAlways = !sensitive && canRemember)
                     if (!ok) throw IllegalStateException(t("Refusé par l’utilisateur"))

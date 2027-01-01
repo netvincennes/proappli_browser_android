@@ -114,7 +114,7 @@ class BooksController(private val context: Context, private val scope: Coroutine
         results.clear()
         scope.launch {
             val sources = listOf<Pair<String, () -> List<BookResult>>>(
-                "Projet Gutenberg" to { BookSearch.gutenberg(text, lang) },
+                t("Projet Gutenberg") to { BookSearch.gutenberg(text, lang) },
                 "Wikisource" to { BookSearch.wikisource(text, lang) },
                 "Internet Archive" to { BookSearch.archive(text, lang) },
             )

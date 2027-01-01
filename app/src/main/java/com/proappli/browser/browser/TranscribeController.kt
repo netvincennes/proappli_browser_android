@@ -52,7 +52,7 @@ class TranscribeController(
         step(t("Préparation…"), -1)
         TranscribeService.cancel = { stop() }
         TranscribeService.begin(context)
-        val title = name.substringBeforeLast('.').ifBlank { "Son" }
+        val title = name.substringBeforeLast('.').ifBlank { t("Son") }
         scope.launch {
             try {
                 val rows = withContext(Dispatchers.Default) {
@@ -67,7 +67,7 @@ class TranscribeController(
             } catch (_: InterruptedException) {
                 step(t("Transcription arrêtée. Rien n’a été enregistré."), -1)
             } catch (e: IOException) {
-                step(e.message ?: "Transcription impossible.", -1)
+                step(e.message ?: t("Transcription impossible."), -1)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 stopped = true
                 throw e

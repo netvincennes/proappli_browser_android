@@ -120,7 +120,7 @@ fun BrowserMenu(controller: BrowserController, active: TabState?, expanded: Bool
                 Spacer(Modifier.height(8.dp))
                 section(t("Cette page"), MenuTiles.PAGE)
             }
-            section("Navigateur", MenuTiles.BROWSER)
+            section(t("Navigateur"), MenuTiles.BROWSER)
             section(t("Découvrir"), HomeTiles.DISCOVER)
             section(t("Communiquer"), MenuTiles.TALK)
             section(t("Réglages et aide"), MenuTiles.HELP)

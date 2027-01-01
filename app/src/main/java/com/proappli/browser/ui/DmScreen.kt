@@ -90,7 +90,7 @@ fun DmScreen(controller: BrowserController) {
                     onClick = { controller.syncDms() },
                     enabled = !controller.dmLoading && controller.identityCanSign(active),
                     modifier = Modifier.weight(1f),
-                ) { Text(if (controller.dmLoading) t("Synchronisation…") else "Synchroniser") }
+                ) { Text(if (controller.dmLoading) t("Synchronisation…") else t("Synchroniser")) }
                 OutlinedButton(
                     onClick = { controller.openInternal(controller.activeTabId, "pb://contacts") },
                     modifier = Modifier.weight(1f),

@@ -132,7 +132,7 @@ private fun ColumnScope.AiSetup(controller: BrowserController, ai: AiController)
                 TextButton(onClick = { ai.forget() }, enabled = !ai.checking) { Text(t("Retirer")) }
             }
         }
-        Title("Compte OpenRouter")
+        Title(t("Compte OpenRouter"))
         Small(t("Des IA fortes par Internet, payées à l’usage sur votre compte. Les passages utiles de vos livres leur sont envoyés."))
         OutlinedTextField(
             key, { key = it }, label = { Text(t("Votre clé (sk-or-…)")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
@@ -142,7 +142,7 @@ private fun ColumnScope.AiSetup(controller: BrowserController, ai: AiController)
             Button(onClick = { ai.openRouter(key) }, enabled = key.isNotBlank() && !ai.checking) { Text(t("Continuer")) }
             TextButton(onClick = { controller.newTab(url = "https://openrouter.ai/settings/keys") }) { Text(t("Créer une clé")) }
         }
-        Title("Mon serveur")
+        Title(t("Mon serveur"))
         Small(t("Ollama ou un serveur compatible, chez vous. Vos livres ne vont que sur ce serveur, sauf avec un modèle « cloud »."))
         OutlinedTextField(
             address, { address = it }, label = { Text(t("Adresse, par exemple 192.168.1.20")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
@@ -252,7 +252,7 @@ internal fun BookAiScreen(controller: BrowserController) {
 private fun Turn(t: AiTurn, onOpen: (com.proappli.browser.data.BookPassage) -> Unit, onShare: () -> Unit) {
     Title(t.question)
     SelectionContainer { Text(pretty(t.answer), Modifier.padding(vertical = 6.dp)) }
-    if (t.sources.isEmpty() && t.question != "Résumé du livre" && t.question != I18n.text(t("Résumé du livre"))) Small(t("⚠ L’IA n’a cité aucun passage : vérifiez sa réponse."))
+    if (t.sources.isEmpty() && t.question != "Résumé du livre" && t.question != t("Résumé du livre")) Small(t("⚠ L’IA n’a cité aucun passage : vérifiez sa réponse."))
     t.sources.forEachIndexed { i, p ->
         var open by remember(t, i) { mutableStateOf(false) }
         TextButton(onClick = { open = !open }, modifier = Modifier.semantics { contentDescription = t("Passage {0}, {1}.", i + 1, p.title) + " " + (if (open) t("Refermer") else t("Montrer")) }) {

@@ -1,5 +1,6 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.I18n
 import com.proappli.browser.data.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -59,7 +60,7 @@ fun DisplayDialog(controller: BrowserController, onDismiss: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 Text(t("Thème"), style = MaterialTheme.typography.titleMedium)
                 ThemeOption(controller, "auto", t("Système (clair / sombre)"), null)
-                themes.forEach { ThemeOption(controller, it.id, it.name, it.accent) }
+                themes.forEach { ThemeOption(controller, it.id, I18n.text(it.name), it.accent) }
             }
         },
         confirmButton = { TextButton(onDismiss) { Text(t("Fermer")) } },
