@@ -25,6 +25,8 @@ object Credits {
         Credit("Media3 ExoPlayer", "https://github.com/androidx/media", "TV en direct, audio et vidéo", "live TV, audio and video", "Apache-2.0"),
         Credit("OkHttp", "https://github.com/square/okhttp", "connexions réseau", "network connections", "Apache-2.0"),
         Credit("Bouncy Castle", "https://www.bouncycastle.org/", "chiffrement", "encryption", "MIT"),
+        Credit("Office Portraits (ProAppli)", "https://github.com/netvincennes/proappli-avatars", "visages des profils Nostr, conçus par David J. Chemla avec l'aide d'une IA", "faces of Nostr profiles, designed by David J. Chemla with the help of an AI", "CC0 1.0"),
+        Credit("DiceBear", "https://www.dicebear.com/", "méthode de calcul des visages", "method used to compute the faces", "MIT"),
         Credit("mumuy/pacman", "https://github.com/mumuy/pacman", "labyrinthes du jeu Glouton", "mazes of the Glouton game", "MIT"),
         Credit("sherpa-onnx", "https://github.com/k2-fsa/sherpa-onnx", "transcription des sons et vidéos", "audio and video transcription", "Apache-2.0"),
         Credit("NVIDIA NeMo FastConformer", "https://catalog.ngc.nvidia.com/orgs/nvidia/teams/nemo/models/stt_multilingual_fastconformer_hybrid_large_pc_blend_eu", "modèle de transcription, téléchargé à la demande", "transcription model, downloaded on demand", "NVIDIA NGC Terms of Use"),
