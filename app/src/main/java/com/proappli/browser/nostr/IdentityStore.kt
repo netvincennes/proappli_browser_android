@@ -20,7 +20,7 @@ data class NostrIdentity(
     val nsecPlain: String? = null,
     val pubkeyHex: String = "",
     val lud16: String = "",
-    val avatarStyle: String = "open-peeps",
+    val avatarStyle: String = "office-portraits",
     val createdAt: String = "",
     val backupDoneAt: String = "",
 ) {
@@ -99,7 +99,7 @@ class IdentityStore(
                         nsecPlain = plain,
                         pubkeyHex = pubHex,
                         lud16 = row.optString("lud16", ""),
-                        avatarStyle = row.optString("avatar_style", "open-peeps"),
+                        avatarStyle = "office-portraits",
                         createdAt = row.optString("created_at", ""),
                         backupDoneAt = row.optString("backup_done_at", ""),
                     )

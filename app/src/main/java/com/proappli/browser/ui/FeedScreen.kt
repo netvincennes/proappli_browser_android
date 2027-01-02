@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -152,7 +153,8 @@ fun FeedScreen(controller: BrowserController) {
         } else {
             controller.feedNotes.forEach { note ->
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        NpubAvatar(note.pubkey, controller.labelFor(note.pubkey).ifBlank { note.authorName }, 36.dp, Modifier.padding(end = 8.dp))
                         Text(
                             controller.labelFor(note.pubkey).ifBlank { note.authorName },
                             style = MaterialTheme.typography.labelLarge,

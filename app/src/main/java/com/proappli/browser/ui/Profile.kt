@@ -1,6 +1,9 @@
 package com.proappli.browser.ui
 
+import com.proappli.browser.data.Avatars
 import com.proappli.browser.data.t
+import com.proappli.browser.nostr.Bech32
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -27,10 +30,15 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -40,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.proappli.browser.browser.BrowserController
 import com.proappli.browser.nostr.NostrIdentity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.absoluteValue
 
 private val AVATAR_COLORS = listOf(
@@ -53,7 +63,30 @@ private val AVATAR_COLORS = listOf(
     Color(0xFF9A3412),
 )
 
-/** Avatar local déterministe : initiale + couleur dérivée du npub, ou 🕶 en mode anonyme. */
+/** Visage calculé depuis le npub, le même que sur ordinateur ; initiale colorée le temps du calcul. */
+@Composable
+fun NpubAvatar(pubkey: String, label: String, size: Dp, modifier: Modifier = Modifier) {
+    val context = LocalContext.current.applicationContext
+    val seed = remember(pubkey) {
+        if (pubkey.length == 64) runCatching { Bech32.npubFromHex(pubkey) }.getOrDefault(pubkey) else pubkey
+    }
+    val face by produceState(Avatars.cached(seed), seed) {
+        value = Avatars.cached(seed)
+            ?: withContext(Dispatchers.Default) { runCatching { Avatars.bitmap(context, seed) }.getOrNull() }
+    }
+    val bg = AVATAR_COLORS[(seed.hashCode().absoluteValue) % AVATAR_COLORS.size]
+    Box(modifier.size(size).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
+        val drawn = face
+        if (drawn != null) {
+            Image(drawn.asImageBitmap(), contentDescription = null, modifier = Modifier.size(size))
+        } else {
+            val initial = label.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+            Text(initial, color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.46f).sp)
+        }
+    }
+}
+
+/** Avatar du profil : visage calculé depuis le npub, ou 🕶 en mode anonyme. */
 @Composable
 fun ProfileAvatar(
     identity: NostrIdentity?,
@@ -73,19 +106,12 @@ fun ProfileAvatar(
             Text("🕶", fontSize = (size.value * 0.46f).sp)
         }
     } else {
-        val seed = identity.pubkeyHex.ifEmpty { identity.id }
-        val bg = AVATAR_COLORS[(seed.hashCode().absoluteValue) % AVATAR_COLORS.size]
-        val initial = identity.label.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
-        Box(
-            modifier = modifier
-                .size(size)
-                .clip(CircleShape)
-                .background(bg)
-                .semantics { contentDescription = desc },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(initial, color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.46f).sp)
-        }
+        NpubAvatar(
+            identity.npub.ifEmpty { identity.pubkeyHex.ifEmpty { identity.id } },
+            identity.label,
+            size,
+            modifier.semantics { contentDescription = desc },
+        )
     }
 }
 

@@ -126,7 +126,8 @@ fun DmScreen(controller: BrowserController) {
                                 .clickable { controller.selectDmPeer(peer.peer) }
                                 .padding(vertical = 8.dp)
                         ) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                NpubAvatar(peer.peer, controller.labelFor(peer.peer), 36.dp, Modifier.padding(end = 8.dp))
                                 Text(
                                     controller.labelFor(peer.peer),
                                     fontWeight = FontWeight.Medium,
@@ -165,6 +166,7 @@ fun DmScreen(controller: BrowserController) {
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { controller.selectDmPeer(null) }) { Text(t("← Conversations")) }
+                    NpubAvatar(selected, controller.labelFor(selected), 36.dp, Modifier.padding(end = 8.dp))
                     Column(Modifier.weight(1f)) {
                         Text(controller.labelFor(selected), fontWeight = FontWeight.SemiBold)
                         Text(

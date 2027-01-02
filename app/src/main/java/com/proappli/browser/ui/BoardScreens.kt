@@ -207,7 +207,10 @@ private fun AdView(controller: BrowserController, b: BoardController, l: Listing
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
         Title(l.title.ifEmpty { t("Sans titre") })
         Text(listOf(if (l.sold) t("Vendue") else "", Listings.price(l)).filter { it.isNotEmpty() }.joinToString(" · "), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-        Text(listOf(l.location, formatFeedTime(l.date), controller.labelFor(l.pubkey)).filter { it.isNotEmpty() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            NpubAvatar(l.pubkey, controller.labelFor(l.pubkey), 28.dp, Modifier.padding(end = 8.dp))
+            Text(listOf(l.location, formatFeedTime(l.date), controller.labelFor(l.pubkey)).filter { it.isNotEmpty() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+        }
         l.images.take(6).forEach { Remote(controller, it, 1280, Modifier.fillMaxWidth().padding(vertical = 6.dp).heightIn(max = 420.dp), false) }
         SelectionContainer { Text(l.content.ifBlank { l.summary }, Modifier.padding(vertical = 8.dp)) }
         Links(controller, l.content)
@@ -349,7 +352,8 @@ private fun Post(controller: BrowserController, b: BoardController, p: JSONObjec
     val image = remember(text) { IMAGE.find(text)?.value }
     val note = controller.noteOf(p)
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Row {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            NpubAvatar(pk, controller.labelFor(pk), 36.dp, Modifier.padding(end = 8.dp))
             Text(controller.labelFor(pk), Modifier.weight(1f), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             Text(formatFeedTime(p.optLong("created_at")), style = MaterialTheme.typography.bodySmall)
         }
